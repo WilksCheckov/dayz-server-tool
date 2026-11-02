@@ -336,8 +336,8 @@ While incapacitated the wounds keep bleeding. On reconnect with `arrestRemaining
 re-applied in `OnStoreLoad`.
 
 **What the player sees** (§6.4): the vanilla unconscious black-out, and over it our overlay: **INCAPACITATED**, and
-underneath it **"You will die in 3:52!"** counting down (user's wording), then a smaller line "A defibrillator can
-still bring you back". No death screen. **Giving up is the
+underneath it **"You will die in 3:52!"** counting down (user's wording), then a smaller line **"Status: Critical"**.
+No death screen. **Giving up is the
 normal Esc → Respawn** (user's spec): vanilla enables the Respawn button while unconscious, and incapacitated is
 vanilla-unconscious underneath, so nothing new is needed on the client. Respawn goes where it goes today: the
 DRP_Factions spawn chooser (random / home / outpost, kit) when the player has a faction or a personal flag, else the
@@ -346,7 +346,9 @@ indestructible player would survive, so a modded `OnClientRespawnEvent` (and `Ha
 `DRPM_Patient.Die("respawn")` first, which releases the flag and logs the cause.
 
 **The end**: the countdown reaches zero, finisher hits (§2.5), Blood < `bleedoutDeathBlood` (1800), or Esc →
-Respawn → `Die(cause)` → the vanilla death screen as today.
+Respawn → `Die(cause)`. The vanilla death screen is suppressed; the same overlay changes in place (§6.4): the
+countdown line hides, the status line reads **"Status: Dead"** and a **Respawn** button appears (user's spec
+2026-11-02: one screen, nothing moves, the text just changes).
 
 **Revive**: the vanilla **`Defibrillator`** on the chest (3 s vanilla action, needs a charged battery; our
 `DischargeServer` override calls `Revive` when the target is incapacitated and otherwise leaves vanilla's behaviour
@@ -545,14 +547,19 @@ Pain blur (new PPE requester), vanilla blood-loss desaturation and shock tunnel 
 when heart rate > 150 or < 50 (vanilla `NTF_HEARTBEAT` sound set), fracture snap on arm fracture (vanilla sound),
 treatment hint "X is bandaging your left arm" (`SetLastUAMessage`). No ground blood objects in v1.
 
-**Incapacitated overlay** (`drpm_incap.layout`, shown by `DRPM_MissionGameplay` while the owner's snapshot says
-incapacitated): over the vanilla unconscious black-out, a dark full-screen panel with **INCAPACITATED** in large
-letters, below it **"You will die in m:ss!"** with the time counting down, then the smaller lines "A defibrillator
-can still bring you back" and "Esc → Respawn to give up". Localised through the stringtable like the rest of the
-mod (`STR_DRPM_INCAP_TITLE`, `STR_DRPM_INCAP_COUNTDOWN` with a `%1` for the time). The countdown is driven locally from the last `arrestRemaining` value and corrected on each snapshot
-(every 0.5 s). While CPR or epinephrine adds time the countdown visibly pauses or jumps. The vanilla death screen
-never appears until `Die`; the Esc menu still opens and its Respawn button works as it does for any unconscious
-player. A slow heartbeat sound loops while incapacitated; it stops at death and speeds up on revive.
+**Incapacitated overlay** (`drpm_incap.layout`, owned by `DRPM_Overlay`, driven from `MissionGameplay.OnUpdate`
+by the state `DRPM_Client` holds; as built in v0.0.10): a plain widget layer, **not** a scripted menu, because
+vanilla's `MissionGameplay.OnUpdate` calls `CloseAllMenus()` about a second after the life state changes and would
+close any menu. Over the vanilla unconscious black-out, a dark full-screen panel with **INCAPACITATED** in large
+letters, below it **"You will die in m:ss!"** counting down, then **"Status: Critical"** in amber. At death the same
+screen changes in place: the countdown line hides, the status line becomes **"Status: Dead"** in red at the same
+position, and a **Respawn** button appears below with the cursor (game focus taken, HUD and quickbar hidden). The
+vanilla "You are dead" fade is suppressed by a `ShowDeadScreen` override while the state is critical or dead.
+Respawn opens the Esc menu and calls its own `respawn_button` handler, so DRP_Factions' chooser (or the vanilla
+respawn) runs; the overlay hides on `OnPlayerRespawned`. The countdown is driven locally from the last update
+(every 1 s). While CPR or epinephrine adds time the countdown visibly pauses or jumps. The Esc menu still opens and
+its Respawn button works as it does for any unconscious player. Stringtable localisation and the heartbeat sound
+are still to do.
 
 ---
 
@@ -632,7 +639,7 @@ player filter, and a Medical tab in DRP_Admin's in-game Player info (heal, clear
 | phase | content | done when |
 |---|---|---|
 | **0 Spike** — **done 2026-11-01** | project skeleton on P: (`P:\DRP_Medical`, packed into @DRP_Core), `EEHitBy` logging, `SetCanBeDestroyed(false)` verified in game: lethal falls survived with `EEHitBy` firing and no `EEKilled`, `SetHealth(0)` blocked, zone repair by `SetFullHealth`, Esc → Respawn kills after release | §2.6; the spike code stays in the mod behind `spike.*` settings (all off) until Phase 2 replaces it |
-| **2a Incapacitated core** — **done 2026-11-01** (pulled ahead of Phase 1 at the user's request) | v0.0.3: indestructible player, incapacitation from lethal hits and bleed-out, 30-minute countdown, overlay (INCAPACITATED / You will die in m:ss! / Status: Critical), finishers and cooldown, defibrillator revive, CPR and epinephrine time bonuses, dead screen (Status: Dead + Respawn through the Esc menu's handler), Esc → Respawn and disconnect release, non-hit Health 0 = real death (admin kill). Modelled on Terje's knockout, own code. Verified in game: incapacitation, countdown overlay, Esc → Respawn → Factions chooser. Not yet verified: defibrillator revive (needs two clients), countdown expiry dead screen, finishers. | `P:\DRP_Medical` README |
+| **2a Incapacitated core** — **done 2026-11-02** (pulled ahead of Phase 1 at the user's request) | v0.0.10: indestructible player, incapacitation from lethal hits and bleed-out, 30-minute countdown, one overlay for the whole state (INCAPACITATED / You will die in m:ss! / Status: Critical → Status: Dead + Respawn button in place, vanilla dead screen suppressed), finishers and cooldown, defibrillator revive, CPR and epinephrine time bonuses, Esc → Respawn and disconnect release, non-hit Health 0 = real death (admin kill). Modelled on Terje's knockout, own code. Verified in game: incapacitation, countdown, dead switch in place, Respawn button → Factions chooser, Esc → Respawn → Factions chooser, admin kill = death. Not yet verified: defibrillator revive and CPR (need two clients), finishers. | `P:\DRP_Medical` README |
 | **1 Wounds** | ledger with named-record persistence, damage → wounds incl. armour-stopped blunt, bleeding from the ledger with vanilla sources as visuals (the three overrides in §2.4), bandage redirect and conditions for Rag and BandageDressing with reopening, self-close and heal timers, pain through the shock refill plus blur, owner snapshot RPC, HUD badges (wounds, bandaged, pain) on the Terje pattern, medical.log, settings / wounds JSON with defaults | shot in the leg: one puncture bleeds at the table rate, a rag closes it and reopens, a dressing holds; a fist fight leaves pain that fades; badges show it; it all survives a restart |
 | **2 Incapacitated, drugs, items** | indestructible player, incapacitation from any killing hit, bleed-out, crash and drowning, finishers and cooldown, the overlay with countdown, Esc → Respawn as give-up (server releases the flag first), defibrillator revive, CPR and epinephrine time bonuses, `OnStoreLoad` re-apply, badge; drug curves, dose counting, overdose, config-driven drug properties; trauma bandage, hemostatic gauze, burn dressing (retextures); tourniquet item with the IV rule and badge | a player shot to 0 Health collapses, sees INCAPACITATED and a countdown instead of the death screen, three more hits finish them; another bled to 2400 is bandaged, a defibrillator brings them back, saline takes Blood past 3000 and they wake; Esc → Respawn while down goes to the Factions chooser; morphine ×4 drops them |
 | **3 Medics and places** | medic levels (lists, armband, Factions role), facilities (building list, Medical Station kit), stitching (SewingKit, Surgical Kit), full treatment, arm fractures with splint, Examine / Blood Pressure / Response actions, numeric vitals, `DRPC_Window` refactor | the gating in §5 holds in game |
