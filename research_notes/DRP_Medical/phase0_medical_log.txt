@@ -1,0 +1,91 @@
+2026-11-01 19:32:37 Started v0.0.1
+2026-11-01 19:33:41 Started v0.0.1
+2026-11-01 19:39:22 ARM Survivor indestructible=true canBeDestroyed=false health=H100/B5000/S100
+2026-11-01 19:43:02 HIT Survivor zone=RightArm comp=17 ammo=MeleeInfected atype=Infected dtype=0 raw=6.5 hp=6.5 blood=100 shock=12 src=ZmbF_MilkMaidOld_Beige gHealth=99.35 zHealth=93.5 alive=true armed=true
+2026-11-01 19:43:03 HIT Survivor zone=RightArm comp=17 ammo=MeleeInfected atype=Infected dtype=0 raw=6.5 hp=6.5 blood=100 shock=12 src=ZmbF_MilkMaidOld_Beige gHealth=98.7 zHealth=87 alive=true armed=true
+2026-11-01 19:43:03 HIT Survivor zone=LeftLeg comp=8 ammo=MeleeInfectedLong atype=Infected dtype=0 raw=8.5 hp=7.65 blood=90 shock=10.8 src=ZmbF_MilkMaidOld_Beige gHealth=96.7875 zHealth=117.35 alive=true armed=true
+2026-11-01 19:43:05 HIT Survivor zone=Torso comp=1 ammo=MeleeInfectedLong atype=Infected dtype=0 raw=8.5 hp=8.5 blood=100 shock=12 src=ZmbF_MilkMaidOld_Beige gHealth=88.3775 zHealth=91.5 alive=true armed=true
+2026-11-01 19:43:05 HIT Survivor zone=LeftArm comp=18 ammo=MeleeInfectedLong atype=Infected dtype=0 raw=8.5 hp=8.5 blood=100 shock=12 src=ZmbF_MilkMaidOld_Beige gHealth=87.5275 zHealth=91.5 alive=true armed=true
+2026-11-01 19:43:07 HIT Survivor zone=RightLeg comp=3 ammo=MeleeInfectedLong atype=Infected dtype=0 raw=8.5 hp=7.65 blood=90 shock=10.8 src=ZmbF_MilkMaidOld_Beige gHealth=85.615 zHealth=117.35 alive=true armed=true
+2026-11-01 19:43:07 HIT Survivor zone=RightArm comp=17 ammo=MeleeInfectedLong atype=Infected dtype=0 raw=8.5 hp=8.5 blood=100 shock=12 src=ZmbF_MilkMaidOld_Beige gHealth=84.765 zHealth=78.563 alive=true armed=true
+2026-11-01 19:43:48 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=85.9296 zHealth=85.9296 alive=true armed=true
+2026-11-01 19:43:48 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=4.07609 src=SurvivorM_Rolf gHealth=85.9296 zHealth=85.9296 alive=true armed=true
+2026-11-01 19:43:48 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=85.9296 zHealth=85.9296 alive=true armed=true
+2026-11-01 19:43:48 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=85.9296 zHealth=85.9296 alive=true armed=true
+2026-11-01 19:43:50 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=1.66181 blood=0 shock=0 src=SurvivorM_Rolf gHealth=84.3431 zHealth=84.3431 alive=true armed=true
+2026-11-01 19:43:50 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=17.3506 src=SurvivorM_Rolf gHealth=84.3431 zHealth=84.3431 alive=true armed=true
+2026-11-01 19:43:55 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=84.4173 zHealth=84.4173 alive=true armed=true
+2026-11-01 19:43:55 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=84.4173 zHealth=84.4173 alive=true armed=true
+2026-11-01 19:43:56 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=84.4905 zHealth=84.4905 alive=true armed=true
+2026-11-01 19:43:56 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=84.4905 zHealth=84.4905 alive=true armed=true
+2026-11-01 19:43:58 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=84.4905 zHealth=84.4905 alive=true armed=true
+2026-11-01 19:43:58 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=1.49653 src=SurvivorM_Rolf gHealth=84.4905 zHealth=84.4905 alive=true armed=true
+2026-11-01 19:44:00 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=40.6109 blood=0 shock=0 src=SurvivorM_Rolf gHealth=43.9517 zHealth=43.9517 alive=true armed=true
+2026-11-01 19:44:00 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=100 src=SurvivorM_Rolf gHealth=43.9517 zHealth=43.9517 alive=true armed=true
+2026-11-01 19:44:50 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=100 zHealth=100 alive=true armed=true
+2026-11-01 19:44:50 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=0.360821 src=SurvivorM_Rolf gHealth=100 zHealth=100 alive=true armed=true
+2026-11-01 19:44:51 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=100 zHealth=100 alive=true armed=true
+2026-11-01 19:44:51 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=0.541346 src=SurvivorM_Rolf gHealth=100 zHealth=100 alive=true armed=true
+2026-11-01 19:44:51 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=100 zHealth=100 alive=true armed=true
+2026-11-01 19:44:51 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=100 zHealth=100 alive=true armed=true
+2026-11-01 19:45:07 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=100 zHealth=100 alive=true armed=true
+2026-11-01 19:45:07 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=0.662688 src=SurvivorM_Rolf gHealth=100 zHealth=100 alive=true armed=true
+2026-11-01 19:45:10 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=100 blood=0 shock=0 src=SurvivorM_Rolf gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:45:10 LETHAL Survivor gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:45:10 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=100 src=SurvivorM_Rolf gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:45:10 LETHAL Survivor gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:45:12 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=0.0900291 zHealth=0.0900291 alive=true armed=true
+2026-11-01 19:45:12 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=1.67473 src=SurvivorM_Rolf gHealth=0.0900291 zHealth=0.0900291 alive=true armed=true
+2026-11-01 19:45:25 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=18.3398 blood=0 shock=0 src=SurvivorM_Rolf gHealth=81.6602 zHealth=81.6602 alive=true armed=true
+2026-11-01 19:45:25 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=59.6029 src=SurvivorM_Rolf gHealth=81.6602 zHealth=81.6602 alive=true armed=true
+2026-11-01 19:45:25 REPAIR before Survivor H81.6602/B5000/S40.3971 zones=Head:33 Brain:100 Torso:100 LArm:100 RArm:100 LLeg:82.7243 RLeg:82.7243
+2026-11-01 19:45:25 REPAIR after Survivor H50/B4000/S100 zones=Head:33 Brain:100 Torso:100 LArm:100 RArm:100 LLeg:125 RLeg:125 alive=true
+2026-11-01 19:45:34 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=72.5256 blood=0 shock=0 src=SurvivorM_Rolf gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:45:34 LETHAL Survivor gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:45:34 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=100 src=SurvivorM_Rolf gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:45:34 LETHAL Survivor gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:45:49 REPAIR before Survivor H100/B5000/S100 zones=Head:33 Brain:100 Torso:100 LArm:100 RArm:100 LLeg:125 RLeg:125
+2026-11-01 19:45:49 REPAIR after Survivor H50/B4000/S100 zones=Head:33 Brain:100 Torso:100 LArm:100 RArm:100 LLeg:125 RLeg:125 alive=true
+2026-11-01 19:46:20 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=50.6617 zHealth=50.6617 alive=true armed=true
+2026-11-01 19:46:20 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=2.26355 src=SurvivorM_Rolf gHealth=50.6617 zHealth=50.6617 alive=true armed=true
+2026-11-01 19:46:21 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=50.6617 zHealth=50.6617 alive=true armed=true
+2026-11-01 19:46:21 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=50.6617 zHealth=50.6617 alive=true armed=true
+2026-11-01 19:46:23 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=50.722 zHealth=50.722 alive=true armed=true
+2026-11-01 19:46:23 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=0.419699 src=SurvivorM_Rolf gHealth=50.722 zHealth=50.722 alive=true armed=true
+2026-11-01 19:46:40 HIT Survivor zone=Torso comp=1 ammo=MeleeInfected atype=Infected dtype=0 raw=6.5 hp=6.5 blood=100 shock=12 src=ZmbF_JoggerSkinny_Red gHealth=44.524 zHealth=93.5 alive=true armed=true
+2026-11-01 19:47:16 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=45.2516 zHealth=45.2516 alive=true armed=true
+2026-11-01 19:47:16 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=0.225758 src=SurvivorM_Rolf gHealth=45.2516 zHealth=45.2516 alive=true armed=true
+2026-11-01 19:47:33 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=100 blood=0 shock=0 src=SurvivorM_Rolf gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:47:33 LETHAL Survivor gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:47:33 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=100 src=SurvivorM_Rolf gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:47:33 LETHAL Survivor gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:47:48 REPAIR before Survivor H0.294404/B3860.37/S12.989 zones=Head:33 Brain:100 Torso:94.471 LArm:100 RArm:100 LLeg:0.9 RLeg:0.9
+2026-11-01 19:47:48 REPAIR after Survivor H50/B4000/S100 zones=Head:33 Brain:100 Torso:100 LArm:100 RArm:100 LLeg:125 RLeg:125 alive=true
+2026-11-01 19:48:17 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=50.5559 zHealth=50.5559 alive=true armed=true
+2026-11-01 19:48:17 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=0.784129 src=SurvivorM_Rolf gHealth=50.5559 zHealth=50.5559 alive=true armed=true
+2026-11-01 19:48:23 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=100 blood=0 shock=0 src=SurvivorM_Rolf gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:48:23 LETHAL Survivor gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:48:23 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=100 src=SurvivorM_Rolf gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:48:23 LETHAL Survivor gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:48:38 REPAIR before Survivor H0.237004/B3504.79/S13.338 zones=Head:33 Brain:100 Torso:100 LArm:100 RArm:100 LLeg:0.9 RLeg:0.9
+2026-11-01 19:48:38 REPAIR after Survivor H50/B4000/S100 zones=Head:33 Brain:100 Torso:100 LArm:100 RArm:100 LLeg:125 RLeg:125 alive=true
+2026-11-01 19:48:41 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0.00219984 blood=0 shock=0 src=SurvivorM_Rolf gHealth=50.0578 zHealth=50.0578 alive=true armed=true
+2026-11-01 19:48:41 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=6.55613 src=SurvivorM_Rolf gHealth=50.0578 zHealth=50.0578 alive=true armed=true
+2026-11-01 19:48:58 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=100 blood=0 shock=0 src=SurvivorM_Rolf gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:48:58 LETHAL Survivor gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:48:58 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=100 src=SurvivorM_Rolf gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:48:58 LETHAL Survivor gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:49:00 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=0.0540887 zHealth=0.0540887 alive=true armed=true
+2026-11-01 19:49:00 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=1.42109e-08 src=SurvivorM_Rolf gHealth=0.0540887 zHealth=0.0540887 alive=true armed=true
+2026-11-01 19:49:13 REPAIR before Survivor H0.260062/B3633.28/S12.285 zones=Head:33 Brain:100 Torso:100 LArm:100 RArm:100 LLeg:0.72 RLeg:0.72
+2026-11-01 19:49:13 REPAIR after Survivor H50/B4000/S100 zones=Head:33 Brain:100 Torso:100 LArm:100 RArm:100 LLeg:125 RLeg:125 alive=true
+2026-11-01 19:49:29 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=50.3424 zHealth=50.3424 alive=true armed=true
+2026-11-01 19:49:29 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=0 src=SurvivorM_Rolf gHealth=50.3424 zHealth=50.3424 alive=true armed=true
+2026-11-01 19:49:35 HIT Survivor zone= comp=-1 ammo=FallDamageHealth atype=Falling dtype=4 raw=100 hp=100 blood=0 shock=0 src=SurvivorM_Rolf gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:49:35 LETHAL Survivor gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:49:35 HIT Survivor zone= comp=-1 ammo=FallDamageShock atype=Falling dtype=4 raw=0 hp=0 blood=0 shock=100 src=SurvivorM_Rolf gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:49:35 LETHAL Survivor gHealth=0 zHealth=0 alive=true armed=true
+2026-11-01 19:49:44 RELEASE Survivor reason=respawn health=H0.0491468/B3605.83/S7.72198
+2026-11-01 19:49:44 KILLED Survivor killer=SurvivorM_Rolf armed=false health=H0/B3605.83/S7.72198
+2026-11-01 19:49:50 REPAIR Survivor skipped: not alive
+2026-11-01 19:50:01 ARM Survivor indestructible=true canBeDestroyed=false health=H100/B5000/S100

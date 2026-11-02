@@ -278,8 +278,37 @@ menu); Terje-Medicine's coma runs on it in production. So:
 | `incapGraceSeconds` / `incapFinisherMode` / `incapFinisherHits` | 3 / 0 / 3 |
 | `incapCooldownSeconds` | 1800 |
 
-Phase 0 verifies on our server that an indestructible player survives a lethal hit with `EEHitBy` still firing, that
-`SetHealth(0)` on an indestructible player does not kill, and that a zone at 0 is repaired by `SetFullHealth`.
+### 2.6 Phase 0 results (2026-11-01, test server 2402, log in `research_notes/DRP_Medical/phase0_medical_log.txt`)
+
+All three engine questions answered yes, on the DayZDiag server with every DRP mod loaded:
+
+| question | result |
+|---|---|
+| Does an indestructible player survive a lethal hit, with `EEHitBy` still firing? | **Yes.** Five lethal falls (`FallDamageHealth` 100 on global Health): `EEHitBy` fired with Health 0, the player stayed alive and unconscious, `EEKilled` never fired. Health sat at 0.2–0.3 (regen) with both legs at 0.9 until repaired. |
+| Does `SetHealth("", "", 0)` kill an indestructible player? | **No.** Two explicit DRP_Admin Kill commands (19:50:33, 19:50:40) set Health to 0 and the player dropped unconscious but stayed alive; no `EEKilled`, and no `EEHitBy` either (the engine kill is not a hit, so our tick must watch Health ≤ 0 as well). DRP_Factions' respawn-from-unconscious kill at 19:49:41 behaved the same; the character died only after our release three seconds later. |
+| Does `SetFullHealth` repair zones that sat at 0? | **Yes.** Legs 0.9 → 125, torso 94 → 100; then global Health/Blood/Shock set to 50/4000/100 and the player got up. |
+| Does Esc → Respawn still kill after the flag is released? | **Yes.** `OnClientRespawnEvent` → release → vanilla kill → `EEKilled` → Factions spawn chooser → new character armed on connect. |
+
+Measured damage facts for `wounds.json`:
+
+- Applied Health damage = raw `DamageApplied` × zone armour × zone transfer coefficient, exactly as the config says:
+  infected short attack 6.5, long attack 8.5; legs take ×0.9 (leg armour against infected); global Health takes
+  ×1.0 from the torso, ×0.25 from a leg, ×0.1 from an arm. So the design's `fraction = healthDamage / 100` works
+  from the per-zone figure, and bullet fractions follow from the config (9x19 0.4, 5.56 and 7.62x39 1.1, .308 and
+  7.62x54 1.5) before clothing armour.
+- Falls arrive as **two** `EEHitBy` calls with an empty zone, damage type 4 (`DT_CUSTOM`), source = the player:
+  `FallDamageHealth` (global Health; 40.6 from a medium fall, 100 from a high one, legs to 0.9 = broken) and
+  `FallDamageShock` (Shock only, up to 100). `damageResult.GetDamage("", "Health")` returns the global amount.
+  Classify on the ammo name, count only the Health call.
+- The per-zone Blood figure in `TotalDamageResult` is the zone's own 100-point blood pool, not a blood-loss number;
+  ignore it.
+- DRP_Admin's heal and kill both bypass the medical layer: heal sets full health (no effect on the ledger until the
+  §7 inbox command exists), kill is the engine `SetHealth(0)` and is blocked while the flag is set.
+
+Interaction found: **DRP_Factions** kills an unconscious character itself when the player picks Respawn
+(`DRPF_Request.RESPAWN_FROM_UNCON` → `SetHealth(0)`); on an indestructible player that call is a no-op and the
+vanilla `OnClientRespawnEvent` path, where our release sits, does the kill. Harmless, but Factions should call
+`DRPM` to release first so the log attributes the death correctly (Phase 2).
 
 ---
 
@@ -602,7 +631,7 @@ player filter, and a Medical tab in DRP_Admin's in-game Player info (heal, clear
 
 | phase | content | done when |
 |---|---|---|
-| **0 Spike** (1 session) | project skeleton on P:, pack_into_core; `EEHitBy` logging of zone / ammo / applied vs raw fraction for bullets, fists, knife, infected, fall, fire; `SetCanBeDestroyed(false)` verified: lethal hit survived with `EEHitBy` firing, `SetHealth(0)` blocked, zone repair by `SetFullHealth` | a table of real damage fractions per weapon in this doc; §2.5 confirmed or amended |
+| **0 Spike** — **done 2026-11-01** | project skeleton on P: (`P:\DRP_Medical`, packed into @DRP_Core), `EEHitBy` logging, `SetCanBeDestroyed(false)` verified in game: lethal falls survived with `EEHitBy` firing and no `EEKilled`, `SetHealth(0)` blocked, zone repair by `SetFullHealth`, Esc → Respawn kills after release | §2.6; the spike code stays in the mod behind `spike.*` settings (all off) until Phase 2 replaces it |
 | **1 Wounds** | ledger with named-record persistence, damage → wounds incl. armour-stopped blunt, bleeding from the ledger with vanilla sources as visuals (the three overrides in §2.4), bandage redirect and conditions for Rag and BandageDressing with reopening, self-close and heal timers, pain through the shock refill plus blur, owner snapshot RPC, HUD badges (wounds, bandaged, pain) on the Terje pattern, medical.log, settings / wounds JSON with defaults | shot in the leg: one puncture bleeds at the table rate, a rag closes it and reopens, a dressing holds; a fist fight leaves pain that fades; badges show it; it all survives a restart |
 | **2 Incapacitated, drugs, items** | indestructible player, incapacitation from any killing hit, bleed-out, crash and drowning, finishers and cooldown, the overlay with countdown, Esc → Respawn as give-up (server releases the flag first), defibrillator revive, CPR and epinephrine time bonuses, `OnStoreLoad` re-apply, badge; drug curves, dose counting, overdose, config-driven drug properties; trauma bandage, hemostatic gauze, burn dressing (retextures); tourniquet item with the IV rule and badge | a player shot to 0 Health collapses, sees INCAPACITATED and a countdown instead of the death screen, three more hits finish them; another bled to 2400 is bandaged, a defibrillator brings them back, saline takes Blood past 3000 and they wake; Esc → Respawn while down goes to the Factions chooser; morphine ×4 drops them |
 | **3 Medics and places** | medic levels (lists, armband, Factions role), facilities (building list, Medical Station kit), stitching (SewingKit, Surgical Kit), full treatment, arm fractures with splint, Examine / Blood Pressure / Response actions, numeric vitals, `DRPC_Window` refactor | the gating in §5 holds in game |
