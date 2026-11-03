@@ -191,7 +191,7 @@ param, then the source:
 | `shotgun` | `Bullet_12Gauge*` | PUNCTURE 0.7, CUT 0.3 | 0.8 |
 | `blade` | melee ammo of knives, axes, machetes (list) | CUT 0.8, PUNCTURE 0.2 | 1.0 |
 | `blunt` | MeleeFist*, MeleeDamage, bats, pipes, `TransportHit` | BLUNT 1.0 | 1.0 |
-| `bite` | source `IsZombie()` or `IsAnimal()` | CUT 0.7, PUNCTURE 0.3 (infection 0.30) | 0.7 |
+| `bite` | source `IsZombie()` or `IsAnimal()` | infected: BLUNT 0.4, CUT 0.3, PUNCTURE 0.3; animals: CUT 0.7, PUNCTURE 0.3 (infection 0.30) | 0.7 |
 | `fall` | `FallDamage` | BLUNT 1.0 | 1.0 (leg fracture stays vanilla) |
 | `fire` | `FireDamage`, burning | BURN 1.0 | 1.0 |
 | `explosion` | grenade / landmine ammo | PUNCTURE 0.5, CUT 0.3, BURN 0.2, spread over 2–4 regions | 0.9 |
