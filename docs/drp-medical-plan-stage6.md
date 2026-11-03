@@ -114,15 +114,25 @@ These move to the J menu in minimal mode: minor wounds, bandaged and stitched wo
 
 ### 4.1 Layout
 
-The body figure stays: skin, organs, skeleton, the Layer button and the colour rules. The right side is rebuilt:
+The model is **Project Zomboid's health tab** (user, 2026-11-03). The figure is on the left with every injured part marked on it. The right side breaks everything down by body part, all at once, with no clicking needed. Mock-up: `P:\DRP_Medical_src\jmenu-mock.png`, made by `make_jmenu_mock.py` from the real layer atlas and icons.
 
-- **Region panel** (on click): each wound in words ("deep cut, bleeding", "puncture, bandaged, the dressing is dirty", "stitched, healing"), tourniquet time, fracture or splint, bruise count.
-- **Condition panel:** what the viewer is allowed to know (§4.2). Symptoms are always listed. Named conditions show their glyph (the coloured icons from Stage 5), level, progress to the next level and the cure note.
-- **Medication panel:** active drugs with strength and time left, plus how close you are to an overdose.
-- **Vitals** in words for anyone (bleeding: none, slow, heavy; blood: fine, low, critical). Numbers come later with medic levels.
-- **Treatment log:** last 12 events, as today.
+**Left: the figure.** Skin, organs and skeleton, the Layer button and the colour rules all stay. Two things are new:
 
-Making the layout is a design job. I'll render a preview image first, for the user to approve before any layout code, as we did for the badges.
+- **The skin is split per body part,** cut the same way as the bones. Each part's skin takes a colour wash: red while it bleeds, yellow for bandaged or bruised, faint white for healing.
+- **Markers on the figure:** a small icon with a dark disc behind it at each injury. They use the badge icons: wound, bandage, dirty bandage, stitches, bruise, tourniquet. They come from a pool of about 12 small image widgets, placed inside the part's box.
+- **Clicking a part** filters the right side to that part. Clicking again shows everything.
+
+**Right: the breakdown.**
+
+- **Headline:** an overall state in words ("Healthy", "Lightly injured", "Badly injured", "Critical") with blood, pain and breathing in words.
+- **By body part,** worst part first. Each part is a heading in its worst colour. Under it, one line per finding: name on the left, state on the right in its colour. Examples: "Deep cut / bleeding heavily", "Puncture / bandaged, the dressing is dirty", "Fracture / not splinted", "Tourniquet / on for 2 min, starting to hurt", "Bruises / 3".
+- **Three columns below:**
+  - **Symptoms:** always shown.
+  - **Diagnosed:** glyph, name, level, progress, cure note, and who diagnosed it (§4.2).
+  - **Medication:** each active drug with strength and time left, plus the overdose risk in words.
+- **Log:** the last few treatment events.
+
+Wording follows PZ: plain words, colour for urgency, no numbers for non-medics. No line on this panel starts a treatment.
 
 ### 4.2 What you can know
 
@@ -185,7 +195,7 @@ Medic levels, facilities and numeric vitals stay on hold for the skill system, a
 | 1 | Spikes S1 and S2 (variants, aimed component) | — | nothing; I read the log |
 | 2 | 6a treatment by variants, J buttons removed | S1 | bandage and tourniquet a chosen limb by scroll wheel |
 | 3 | 6b quiet HUD (+ Stage 7 numbers if convenient) | — | a zombie fight, a cold, a radiation zone |
-| 4 | J layout preview image | — | approve the look |
+| 4 | J layout preview image (first draft done: `reports/DRP_Medical J menu mock.png`) | — | approve the look |
 | 5 | 6c diagnosis panel, thermometer, blood test, stethoscope | 2, 4 | own J during a cold, a medic's examine |
 | 6 | Stage 8 onwards, one at a time | — | per stage |
 
