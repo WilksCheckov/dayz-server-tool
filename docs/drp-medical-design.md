@@ -702,7 +702,8 @@ right. Glyphs sit straight on the bar, no backing. The same organ-badge pattern 
 ## 11. Stage 5: diseases and poisons (built 2026-11-03, v0.5.0)
 
 One **condition** reused eleven times (`DRPM_Conditions.c`, `conditions.json`): a reading turned into a level I..III
-at three thresholds, a name per level, a glyph, an organ and a cure note. Vanilla is the floor: eight conditions read
+(**level I from any amount at all**, user rule 2026-11-03: once caught, the badge is up; the first threshold in the
+table below is kept in the file but no longer used; II and III start at the other two), a name per level, a glyph, an organ and a cure note. Vanilla is the floor: eight conditions read
 vanilla's own agent pool, which keeps growing, curing (antibiotics, charcoal, chelation, the anti-chem injector) and
 persisting them, and vanilla's symptoms keep playing; the thresholds follow vanilla's own stages so level II is where
 the heavy symptoms start and level III where vanilla damages. Three conditions are our own values, ticked in
