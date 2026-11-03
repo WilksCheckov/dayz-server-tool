@@ -636,6 +636,8 @@ player filter, and a Medical tab in DRP_Admin's in-game Player info (heal, clear
 
 ## 8. Phases
 
+From Stage 6 the plan lives in `docs/drp-medical-plan-stage6.md` (2026-11-03). It covers a quiet HUD, the J menu as a diagnosis panel that starts no treatment, treatment with scroll-wheel region variants, the Terje number changes and the later Terje systems.
+
 | phase | content | done when |
 |---|---|---|
 | **0 Spike** — **done 2026-11-01** | project skeleton on P: (`P:\DRP_Medical`, packed into @DRP_Core), `EEHitBy` logging, `SetCanBeDestroyed(false)` verified in game: lethal falls survived with `EEHitBy` firing and no `EEKilled`, `SetHealth(0)` blocked, zone repair by `SetFullHealth`, Esc → Respawn kills after release | §2.6; the spike code stays in the mod behind `spike.*` settings (all off) until Phase 2 replaces it |
