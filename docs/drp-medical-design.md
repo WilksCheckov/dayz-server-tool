@@ -675,3 +675,21 @@ Defaults the phases assume (change any before Phase 1):
 9. **Countdown 240 s** (ACE 300, Terje 900 with finishers), CPR +30 s per cycle, epinephrine +60 s once.
 10. **Bleed table at roughly vanilla parity** for a single rifle hit; heavier calibres and multiple hits are where it
     gets worse.
+
+---
+
+## 10. Gas and radiation modules (user direction, 2026-11-02)
+
+Both damage the **lungs** unless the player is protected, and both show on one badge: the lungs icon, a roman
+numeral for the exposure level, and to the right of the numeral a small cause glyph, biohazard for gas and the
+radiation trefoil for a dose (both when both apply). The lungs, biohazard and radiation icons are already in
+`drpm_icons` (sheet in `reports/DRP_Medical icon sheet.png`, HUD mock in `reports/DRP_Medical HUD mock.png`).
+
+- **Gas**: contaminated zones, vanilla gas grenades and our own "pox" grenades (a gas grenade to design) hurt the
+  lungs. Protection is a **gas mask with a filter** (vanilla GasMask + GasMask_Filter; the filter wears as vanilla
+  does), nothing else.
+- **Radiation**: radiation zones and irradiated things hurt the lungs and build a dose. Protection is the **full
+  hazmat suit** (vanilla NBC hood, jacket, pants, gloves, boots plus the mask with a filter); a partial suit does
+  not count. Dosimeter, decontamination and the sickness levels follow Terje's model (§1.8, Terje study).
+- Vanilla's own contaminated-area handling (`ContaminatedArea_*`, the NBC / mask checks in `PlayerBase`) is the
+  starting point; the modules register with `DRPM_Registry` (§1.8) rather than modding PlayerBase themselves.
