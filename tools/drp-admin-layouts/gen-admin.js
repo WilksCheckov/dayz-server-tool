@@ -45,7 +45,7 @@ fs.mkdirSync(OUT, { recursive: true });
 // ------------------------------------------------------------------ toolbar (the admin menu itself)
 // Full-screen, transparent frame; the toolbar is a bar along the top, stretched by script to the screen width.
 const TB = 40;
-const toolbarButtons = [['tb_players', 'Players', 110], ['tb_info', 'Player info', 120], ['tb_spawner', 'Item spawner', 130], ['tb_teleports', 'Teleports', 110], ['tb_map', 'Map', 70], ['tb_tickets', 'Tickets', 110], ['tb_env', 'Environment', 120], ['tb_server', 'Server info', 110], ['tb_self', 'Cheats', 90], ['tb_editor', 'Editor', 90], ['tb_esp', 'ESP', 70]];
+const toolbarButtons = [['tb_players', 'Players', 110], ['tb_info', 'Player info', 120], ['tb_spawner', 'Item spawner', 130], ['tb_teleports', 'Teleports', 110], ['tb_map', 'Map', 70], ['tb_tickets', 'Tickets', 110], ['tb_env', 'Environment', 120], ['tb_server', 'Server info', 110], ['tb_self', 'Cheats', 90], ['tb_editor', 'Editor', 90], ['tb_esp', 'ESP', 70], ['tb_modcfg', 'Mod config', 110]];
 let tx = 170;
 const tbChildren = [text('tb_title', 16, 0, 150, TB, 'DRP Admin', { bold: true, size: 18 })];
 for (const [id, lbl, w] of toolbarButtons) { tbChildren.push(button(id, tx, 5, w, TB - 10, lbl, { size: 14 })); tx += w + 6; }
@@ -259,6 +259,28 @@ write('drpa_env.layout', content('ev_root', [
   ...sliderRow('ev_hour', 'Hour', 322),
   ...sliderRow('ev_minute', 'Minute', 352),
   button('ev_settime', 8, 386, 360, 30, 'Set time', { color: BTN_ACCENT }),
+]));
+
+// ------------------------------------------------------------------ mod config (server-side JSON files of our mods)
+write('drpa_modcfg.layout', content('mc_root', [
+  label('mc_l_mods', 8, 6, 200, 'Mods'),
+  list('mc_mods', 8, 28, 200, 120, 20),
+  label('mc_l_files', 8, 156, 200, 'Files'),
+  list('mc_files', 8, 178, 200, 120, 20),
+  multiText('mc_status', 8, 306, 200, 120, '', 12),
+  label('mc_l_keys', 220, 6, 500, 'Settings: pick one to edit it'),
+  edit('mc_filter', 220, 28, 500, 26),
+  list('mc_keys', 220, 62, 500, 400, 24),
+  text('mc_path', 730, 28, 230, 22, '', { color: GOLD, size: 13 }),
+  text('mc_kind', 730, 52, 230, 20, '', { color: MUTED, size: 12 }),
+  edit('mc_value', 730, 76, 230, 26),
+  button('mc_set', 730, 108, 230, 30, 'Set value', { color: BTN_ACCENT }),
+  button('mc_save', 730, 160, 230, 30, 'Save to server'),
+  button('mc_apply', 730, 196, 230, 30, 'Save and reload mod', { color: BTN_ACCENT }),
+  button('mc_revert', 730, 232, 230, 30, 'Revert (re-read file)'),
+  button('mc_refresh', 730, 276, 230, 30, 'Refresh list'),
+  multiText('mc_desc', 730, 314, 230, 150, '', 12),
+  multiText('mc_help', 730, 470, 230, 100, 'Pick a mod and a file, then a setting in the list. Type the new value and press Set value; Save writes the file on the server (the old one is kept as .bak). Save and reload also makes the mod re-read its files at once.', 12),
 ]));
 
 // ------------------------------------------------------------------ server info
