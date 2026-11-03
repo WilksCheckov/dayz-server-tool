@@ -732,7 +732,13 @@ models (tetracycline, morphine) until they get their own.
 gas and radiation; the **sick** badge (a face with a thermometer) carries everything else. The severity numeral sits
 on the top-left shoulder, coloured I white, II yellow, III red by the worst condition on the badge; each condition's
 glyph sits on the top-right shoulder, further glyphs to the right (four slots). A transparent spacer badge after each
-composite reserves the row space the extra glyphs take. Vanilla's sick and poisoned badges are hidden unless
+composite reserves the row space the extra glyphs take. Shoulder glyphs are 15 px, the numeral's height (user,
+2026-11-03), and each is drawn in its **condition's own colour** (`color` in conditions.json, version 2): the badge
+and numeral carry severity in white, yellow and red, so the glyph colours avoid those three (chem green, radiation
+violet, sepsis pink, flu blue, food olive, cholera cyan, salmonella tan, heavy metal steel, brain lavender, zombie
+virus teal, rabies brown). The sick badge and the flu glyph are both Terje's influenza icon; the flu glyph is told
+apart by its blue. **Bruises** (open blunt wounds) have their own counter badge (Terje's hematoma icon; white, yellow
+from 4, red from 8) and no longer count on the wound badge. Vanilla's sick and poisoned badges are hidden unless
 `sickness.vanillaSickBadges`. The body menu tints the condition's organ (I amber, II orange, III red), lists the
 conditions in the vitals line and, with no region picked, shows each one with its progress to the next level, its
 cure note and whether its treatment is running.
