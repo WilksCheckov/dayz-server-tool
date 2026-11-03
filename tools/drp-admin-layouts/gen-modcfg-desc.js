@@ -15,6 +15,8 @@ const CONFIGS = {
     'settings.json': { root: 'DRPM_Settings', sources: ['DRP_Medical/scripts/3_Game/DRPM_Settings.c'] },
     'wounds.json': { root: 'DRPM_WoundTables', sources: ['DRP_Medical/scripts/3_Game/DRPM_Wounds.c'] },
     'drugs.json': { root: 'DRPM_DrugTables', sources: ['DRP_Medical/scripts/3_Game/DRPM_Drugs.c'] },
+    'conditions.json': { root: 'DRPM_ConditionTables', sources: ['DRP_Medical/scripts/3_Game/DRPM_Conditions.c'] },
+    'radiation.json': { root: 'DRPM_RadiationZones', sources: ['DRP_Medical/scripts/3_Game/DRPM_Conditions.c'] },
   },
   DRP_Factions: {
     'settings.json': { root: 'DRPF_Settings', sources: ['DRP_Factions/scripts/3_Game/DRPF_Settings.c', 'DRP_Factions/scripts/3_Game/DRPF_Data.c'] },

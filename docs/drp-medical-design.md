@@ -644,6 +644,7 @@ player filter, and a Medical tab in DRP_Admin's in-game Player info (heal, clear
 | **2 Incapacitated, drugs, items** | indestructible player, incapacitation from any killing hit, bleed-out, crash and drowning, finishers and cooldown, the overlay with countdown, Esc → Respawn as give-up (server releases the flag first), defibrillator revive, CPR and epinephrine time bonuses, `OnStoreLoad` re-apply, badge; drug curves, dose counting, overdose, config-driven drug properties; trauma bandage, hemostatic gauze, burn dressing (retextures); tourniquet item with the IV rule and badge | a player shot to 0 Health collapses, sees INCAPACITATED and a countdown instead of the death screen, three more hits finish them; another bled to 2400 is bandaged, a defibrillator brings them back, saline takes Blood past 3000 and they wake; Esc → Respawn while down goes to the Factions chooser; morphine ×4 drops them |
 | **2a+ Phase 2 and Stage 3** — **built 2026-11-02** (v0.2.0, v0.3.0) | drugs.json (onset, fade, dose window, overdose), rag tourniquet with limb damage, trauma bandage / hemostatic gauze / burn dressing, bleed-out death while down, J health panel, dirty bandages + disinfecting, per-limb fractures (vanilla legs mirrored, arms drop two-handed items and double sway, splint per limb), concussion, stitching with the sewing kit, Examine on another player, HUD polish; in-game Mod config window in DRP_Admin for every DRP mod's JSON with descriptions from the source comments. Medic levels on hold for the skill system. | untested in game beyond Phase 1 |
 | **4 Body menu (Stage 4)** — **built 2026-11-02** (v0.4.0, v0.4.1) | the J panel is the body menu: the user's three aligned drawings on one 256 x 512 frame, stacked white body (back), organs (middle: brain, lungs, heart, liver, stomach, kidneys, intestines, each its own tintable piece) and skeleton (front: six whole-bone groups, one per region); a Layer button cycles all / skin / skeleton / organs. Colour rule: a bone goes red with an unsplinted fracture, yellow once splinted (sprains yellow later); the brain goes red with a concussion; the lungs and the rest take their modules. Six clickable regions over the figure, each showing its wounds, fracture, tourniquet, concussion and pain and offering the actions that apply with the item in hands (bandage, stitch, splint, tourniquet on/off, disinfect; the chosen region is sent ahead of the action); Examine opens the same menu for the other player; treatment log of the last 12 events; X and J close. Still to do from this stage: tourniquet item model, bandage textures and icons, a splint shown per limb, the Admin Tool Medical page and the DRP_Admin Player info medical block. | menu verified opening, closing and starting actions; the layered figure and tints unverified in game |
+| **5 Diseases and poisons (Stage 5)** — **built 2026-11-03** (v0.5.0) | the condition framework of §11: eleven leveled conditions on vanilla's agents plus our own radiation, zombie virus and rabies; the lungs and sick composite badges with glyphs; organ tints and cure notes in the body menu; conditions.json, radiation.json, three new medicines | untested in game |
 | **3 Medics and places** | medic levels (lists, armband, Factions role), facilities (building list, Medical Station kit), stitching (SewingKit, Surgical Kit), full treatment, arm fractures with splint, Examine / Blood Pressure / Response actions, numeric vitals, `DRPC_Window` refactor | the gating in §5 holds in game |
 | **4 Menu and polish** | medical menu with silhouette and region-targeted actions, triage, treatment log, tourniquet visual, sounds, Admin Tool Medical page, DRP_Admin Medical tab and heal integration, players' help page entry | a medic runs a whole treatment from the menu without hold-F |
 | **later modules** | radiation (zones, buffer, sickness levels, suits, dosimeter, decontamination) and gas on the §1.8 extension model, Terje's design as the template | — |
@@ -697,3 +698,47 @@ right. Glyphs sit straight on the bar, no backing. The same organ-badge pattern 
   not count. Dosimeter, decontamination and the sickness levels follow Terje's model (§1.8, Terje study).
 - Vanilla's own contaminated-area handling (`ContaminatedArea_*`, the NBC / mask checks in `PlayerBase`) is the
   starting point; the modules register with `DRPM_Registry` (§1.8) rather than modding PlayerBase themselves.
+
+## 11. Stage 5: diseases and poisons (built 2026-11-03, v0.5.0)
+
+One **condition** reused eleven times (`DRPM_Conditions.c`, `conditions.json`): a reading turned into a level I..III
+at three thresholds, a name per level, a glyph, an organ and a cure note. Vanilla is the floor: eight conditions read
+vanilla's own agent pool, which keeps growing, curing (antibiotics, charcoal, chelation, the anti-chem injector) and
+persisting them, and vanilla's symptoms keep playing; the thresholds follow vanilla's own stages so level II is where
+the heavy symptoms start and level III where vanilla damages. Three conditions are our own values, ticked in
+`DRPM_Patient.TickConditions` and saved as record `c` (save version 5):
+
+| condition | source | levels at | cure | organ |
+|---|---|---|---|---|
+| chemical poisoning (gas) | vanilla CHEMICAL_POISON (zones, grenades; a filtered mask keeps it out as vanilla does) | 1 / 100 / 400 | anti-chem injector | lungs |
+| radiation sickness | own dose from `radiation.json` zones (full power inside innerRadius, linear falloff to radius), sampled every 2.5 s, x(1 - protection); only the full NBC set with a filtered mask protects (`sickness.radiationFullSuitOnly`, else a weighted share); decays 0.1/s, x10 on iodine | 100 / 500 / 1500 | `DRPM_IodineTablets` + time | lungs |
+| wound infection / blood poisoning | vanilla WOUND_AGENT (our dirty bandages and dirty kits insert it) | 1 / 250 / 500 | antibiotics, disinfecting | heart |
+| cold / flu / pneumonia | vanilla INFLUENZA | 100 / 600 / 1150 | warmth, vitamins, antibiotics | lungs |
+| food poisoning | vanilla FOOD_POISON | 1 / 40 / 300 | charcoal, vomiting | stomach |
+| cholera | vanilla CHOLERA | 250 / 500 / 800 | antibiotics, clean water | intestines |
+| salmonella | vanilla SALMONELLA | 60 / 150 / 250 | antibiotics, charcoal | intestines |
+| heavy metal poisoning | vanilla HEAVYMETAL | 1 / 200 / 400 | chelation tablets | kidneys |
+| brain disease | vanilla BRAIN (human meat) | 1 / 1000 / 3000 | none | brain |
+| zombie virus | own: an infected's hit that wounds, `sickness.zombieVirusChance` 0.1, starts 0.5, +0.001/s | 1 / 2 / 3 | `DRPM_ZombieAntidote` (-0.004/s) up to level II | brain |
+| rabies | own: a wolf bite, `sickness.rabiesChance` 0.25, starts 0.75, +0.0001/s | 1 / 2 / 3 | `DRPM_RabiesVaccine` (-0.002/s) up to level I | brain |
+
+Own conditions play vanilla symptoms on a timer (`sickness.symptomIntervalSeconds` / level: radiation vomits, then
+pain; the virus and rabies run hot, then shiver, then gasp) and eat health at level III (`damagePerSecond`). Cure
+drugs are rows in `drugs.json` with `cures`, `curePerSecond` and `cureMaxLevel`; the three items sit on vanilla
+models (tetracycline, morphine) until they get their own.
+
+**HUD (user design 2026-11-03)**: two composite badges built like the lungs badge of §10. The **lungs** badge carries
+gas and radiation; the **sick** badge (a face with a thermometer) carries everything else. The severity numeral sits
+on the top-left shoulder, coloured I white, II yellow, III red by the worst condition on the badge; each condition's
+glyph sits on the top-right shoulder, further glyphs to the right (four slots). A transparent spacer badge after each
+composite reserves the row space the extra glyphs take. Vanilla's sick and poisoned badges are hidden unless
+`sickness.vanillaSickBadges`. The body menu tints the condition's organ (I amber, II orange, III red), lists the
+conditions in the vitals line and, with no region picked, shows each one with its progress to the next level, its
+cure note and whether its treatment is running.
+
+Debug: `cond <player> <id> <value>` sets a reading (own value or vanilla agent count), `cure <player>` clears them
+all, `sick <player>` logs every reading and the radiation protection. Admin: `conditions.json` and `radiation.json`
+are in the Mod config window.
+
+Not in this stage (Terje has them): sleep, mind, hand hygiene, surgery, bruise counts, internal organ wounds, the
+wider medicine cabinet (pills, ampoules, syringes, vaccines, salves), immunity (waits for the skill system).
