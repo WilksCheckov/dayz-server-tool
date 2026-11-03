@@ -680,9 +680,11 @@ Defaults the phases assume (change any before Phase 1):
 
 ## 10. Gas and radiation modules (user direction, 2026-11-02)
 
-Both damage the **lungs** unless the player is protected, and both show on one badge: the lungs icon, a roman
-numeral for the exposure level, and to the right of the numeral a small cause glyph, biohazard for gas and the
-radiation trefoil for a dose (both when both apply). The lungs, biohazard and radiation icons are already in
+Both damage the **lungs** unless the player is protected, and both show on one badge laid out as the user sketched
+(2026-11-02, `reports/DRP_Medical lungs badge mock.png`): the organ icon in the middle of a standard 35 px badge,
+the roman numeral on its top-left shoulder, the first cause glyph (biohazard for gas, the radiation trefoil for a
+dose) on its top-right shoulder, and any further cause glyphs to the right of that one, so the badge grows to the
+right. Glyphs sit straight on the bar, no backing. The same organ-badge pattern serves other organs later. The lungs, biohazard and radiation icons are already in
 `drpm_icons` (sheet in `reports/DRP_Medical icon sheet.png`, HUD mock in `reports/DRP_Medical HUD mock.png`).
 
 - **Gas**: contaminated zones, vanilla gas grenades and our own "pox" grenades (a gas grenade to design) hurt the
