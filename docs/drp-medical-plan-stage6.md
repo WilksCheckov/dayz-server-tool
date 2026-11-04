@@ -199,6 +199,18 @@ Medic levels, facilities and numeric vitals stay on hold for the skill system, a
 | 5 | 6c diagnosis panel, thermometer, blood test, stethoscope | 2, 4 | own J during a cold, a medic's examine |
 | 6 | Stage 8 onwards, one at a time | — | per stage |
 
+**Progress, 2026-11-03 evening (v0.6.0):**
+
+- **S1 settled by reading vanilla, no spike build.** `ContinuousDefaultActionInput` is a `StandardActionInput`, so the scroll wheel cycles item actions as it does F actions. Only the action ID travels to the server, so the region goes in `WriteToContext` / `ReadFromContext` (as `ActionBuildPart` sends its part name). The server sets it as the patient's chosen region in `HandleReciveData`. S2 is not done.
+- **6a built** (`4_World/DRPM_Variants.c`): variants on bandage, tourniquet on/off, stitch and splint, self and target; per-region need flags (`DRPM_TF_*`) in the snapshot; the J buttons and RPC 48813 are gone. Loaded cleanly and the client registers 10 actions. **The scroll-wheel choice itself is not yet confirmed in game.**
+- **6c look built ahead of diagnosis:**
+  - Skin cut per body part (atlas now 2048 × 2048, plus a marker disc), three marker slots per part.
+  - Headline, rows by part worst first, the three columns and the log. Layout from `DRP_Medical_src/make_menu_layout.py`.
+  - The snapshot carries each region's wound records.
+  - Conditions are still named, and the symptom words live in `DRPM_Menu.Symptoms` until §4.2 lands.
+  - **User: "it worked fine" (2026-11-03).**
+- **Also in:** the `/m`, `/medical` and `/health` chat commands open J (for DRP Skills). Next build adds the shared "DRP" Controls group in inputs.xml.
+
 Every build follows the shared-server protocol:
 
 - Announce to the active DRP sessions.
