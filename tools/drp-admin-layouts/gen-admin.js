@@ -330,6 +330,9 @@ write('drpa_anticheat.layout', content('ac_root', [
   button('ac_bait', 750, 264, 190, 30, 'Place bait zones'),
   button('ac_baitkind', 750, 300, 190, 30, 'Zone kind: decoy'),
   button('ac_baitr', 750, 336, 190, 30, 'Zone radius: 100 m'),
+  button('ac_tpbait', 750, 372, 190, 30, 'TP to selected bait'),
+  label('ac_zones_l', 318, 240, 420, 'Bait zones (pick one to teleport to its stash or decoy)'),
+  list('ac_zones', 318, 264, 420, 74, 4),
 ]));
 
 // ------------------------------------------------------------------ staff: Death and Ticket context (open from a ticket)
