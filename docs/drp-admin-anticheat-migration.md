@@ -102,3 +102,5 @@ Each phase ships on its own; the app keeps doing whatever the game does not yet 
 Every check needs a second player, as most admin features do (see the untested-areas notes). DDT_TestChar can stand in
 for movement and hit checks on the test server. Each check is tested for: trips when it should, does not trip on an
 admin teleport, respawn, vehicle, fall, or admin effects, and appears in the app's history and Discord exactly once.
+
+**Progress 2026-11-05 (mod da0d627, app 24e9799).** Phases B–F built at once after the research in `reports/DayZ anticheat detection methods.md`: modular checks with buffers, exemption bus, flag store with dismiss / clear / exempt (in game and in the app), movement, combat (line of sight, rate of fire, hits without shots), session, ping, dupe (hidden item id on fresh storage only, engine-id registry), forbidden items, ESP bait (wandering invisible decoys, bait stashes), Anticheat window. The app skips each check the game lists in `ac`. Not yet seen in game.
