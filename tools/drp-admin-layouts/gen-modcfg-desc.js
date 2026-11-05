@@ -32,6 +32,7 @@ const CONFIGS = {
   DRP_Admin: {
     'admins.json': { root: 'DRPA_AdminFile', sources: ['DRP_Admin/scripts/4_World/DRPA_Server.c'] },
     'forbidden_items.json': { root: 'DRPA_ForbiddenFile', sources: ['DRP_Admin/scripts/4_World/DRPA_Server.c'] },
+    'anticheat.json': { root: 'DRPA_AcSettings', sources: ['DRP_Admin/scripts/4_World/DRPA_Anticheat.c'] },
   },
 };
 

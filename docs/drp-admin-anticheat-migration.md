@@ -88,6 +88,8 @@ the default; automatic actions are an opt-in at the end.
 
 Each phase ships on its own; the app keeps doing whatever the game does not yet list in `ac`.
 
+**Progress.** Phase A built 2026-11-05 (mod 8a0ee8c): `DRPA_Anticheat.Flag` core, `anticheat.json` (enabled, alertScore, scoreHours 24, repeatSec 60, the three hit checks' limits, weights), flag events carry `weight` and `score`, the app uses the game's weight (`combat.weightOf`) and keeps `gameScore`. Compiles and loads on the test server; no flag seen in game yet (needs a second player).
+
 ## App side changes
 
 - `drpadmin.ingest`: read the weight and score from flag events instead of assuming weight 1; read the `ac` list from `mod_start`.

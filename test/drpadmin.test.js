@@ -89,4 +89,9 @@ da.ingest();
 const cf = t.mod('combat').forPlayer('GCHEAT');
 t.ok('a mod flag is suspicious activity', cf && cf.flags.some(f => f.reason === 'melee reach') && cf.flagHistory[0].detail.includes('14 m'), JSON.stringify(cf && cf.flags));
 t.ok('old flag lines are not replayed', !t.mod('combat').forPlayer('GOLD'));
+// the game's weight (anticheat.json) replaces the app's default, and its score is kept
+fs.appendFileSync(ev, JSON.stringify({ t: stamp(new Date()), ev: 'flag', by: { id: 'GW', steam: '76561198000000010', name: 'Wes' }, reason: 'beyond weapon range', detail: 'hit Bob at 900 m', weight: 3, score: 3 }) + '\n');
+da.ingest();
+const cw = t.mod('combat').forPlayer('GW');
+t.ok('a mod flag carries its weight and score', cw && cw.flagScore === 3 && cw.gameScore === 3, JSON.stringify(cw && { s: cw.flagScore, g: cw.gameScore }));
 t.done();

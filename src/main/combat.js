@@ -8,7 +8,7 @@ const { app } = require('electron');
 
 let db = null, emitRef = () => {};
 const file = () => path.join(app.getPath('userData'), 'combat.json');
-function load() { if (!db) { db = jsonstore.readOr(file(), {}); db.players = db.players || {}; db.weapons = db.weapons || {}; db.parts = db.parts || {}; db.pairs = db.pairs || {}; db.totals = db.totals || { hits: 0, damage: 0, kills: 0, pveHitsTaken: 0 }; } return db; }
+function load() { if (!db) { db = jsonstore.readOr(file(), {}); db.players = db.players || {}; db.weapons = db.weapons || {}; db.parts = db.parts || {}; db.pairs = db.pairs || {}; db.totals = db.totals || { hits: 0, damage: 0, kills: 0, pveHitsTaken: 0 }; db.weights = db.weights || {}; } return db; }
 let saveTimer = null;
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { jsonstore.write(file(), load()); }, 2000); }
 function player(key, name) { const d = load(); if (!d.players[key]) d.players[key] = { name, dealt: 0, taken: 0, hits: 0, hitsTaken: 0, headshots: 0, kills: 0, killsBy: {}, deathsBy: {}, longestKill: 0, distSum: 0, distN: 0, builds: 0, pveTaken: 0, parts: {}, hitDistSum: 0, hitDistN: 0, recentHits: [], recentKills: [], lastPos: null, flags: {}, flagScore: 0, lastFlagAt: 0 }; const p = d.players[key]; p.key = key; if (name) p.name = name; p.parts = p.parts || {}; p.recentHits = p.recentHits || []; p.recentKills = p.recentKills || []; p.flags = p.flags || {}; p.flagScore = p.flagScore || 0; p.hitDistSum = p.hitDistSum || 0; p.hitDistN = p.hitDistN || 0; return p; }
@@ -18,11 +18,13 @@ function player(key, name) { const d = load(); if (!d.players[key]) d.players[ke
 function flagCfg() { try { return { headshotRate: 0.55, minHitsForRate: 25, longHeadshotM: 400, extremeKillM: 900, burstHits: 4, burstWindowMs: 1500, killBurst: 3, killBurstMs: 10000, speedMps: 80, alertScore: 3, relogCount: 4, relogWindowMs: 600000, combatLogSec: 20, ...(require('./settings').load().combatFlags || {}) }; } catch { return { headshotRate: 0.55, minHitsForRate: 25, longHeadshotM: 400, extremeKillM: 900, burstHits: 4, burstWindowMs: 1500, killBurst: 3, killBurstMs: 10000, speedMps: 80, alertScore: 3, relogCount: 4, relogWindowMs: 600000, combatLogSec: 20 }; }
 }
 const FLAG_WEIGHT = { 'duplicate item': 4, 'headshot rate': 2, 'long-range headshot': 2, 'multi-target burst': 3, 'impossible movement': 3, 'teleport without admin action': 3, 'extreme-range kill': 1, 'kill burst': 2, 'rapid relogs': 3, 'combat logging': 1, 'BattlEye kick': 4, 'high ping': 1, 'ping spikes': 2, 'lag switch': 3 };
+// DRP_Admin sends each flag's weight from its anticheat.json (an admin may change them there); the last one seen wins.
+function weightOf(r) { return load().weights[r] ?? FLAG_WEIGHT[r] ?? 1; }
 function raise(p, reason, detail, ts) {
   // The player's ping at the time (netwatch.js), so a jump during lag reads differently from a clean speed hack.
   try { if (!/ · ping \d/.test(String(detail))) detail = String(detail || '') + require('./netwatch').pingNote(p.name); } catch { /* no ping data */ }
   p.flags[reason] = (p.flags[reason] || 0) + 1;
-  p.flagScore = Object.entries(p.flags).reduce((a, [r, n]) => a + (FLAG_WEIGHT[r] || 1) * Math.min(n, 5), 0);
+  p.flagScore = Object.entries(p.flags).reduce((a, [r, n]) => a + weightOf(r) * Math.min(n, 5), 0);
   p.lastFlag = { reason, detail, ts }; p.lastFlagAt = ts;
   p.flagEvents = p.flagEvents || []; p.flagEvents.push([ts, reason, String(detail || '').slice(0, 120)]); if (p.flagEvents.length > 300) p.flagEvents.shift();
   const c = flagCfg();
@@ -135,7 +137,13 @@ function overview() {
 // BattlEye kick lines from the RPT / server console, e.g. "Player Bob kicked by BattlEye: Script Restriction #58"
 const BE_RE = /BattlEye[^:]*:\s*(Script Restriction #\d+|Game Restriction #\d+|Global Ban|Admin Ban|Corrupted Memory #\d+|Corrupted Data #\d+|Bad Player Name|Client not responding|Invalid GUID|Failed to update|Query Timeout)/i;
 // a flag raised by another module (anti-dupe): same scoring, history and alerting as the combat rules
-function flagExternal(key, name, reason, detail, ts = Date.now()) { const p = player(key, name); raise(p, reason, detail, ts); save(); }
+// extra (DRP_Admin flags): weight = what the flag counts, score = the player's score in game with it
+function flagExternal(key, name, reason, detail, ts = Date.now(), extra = {}) {
+  const p = player(key, name);
+  if (Number.isFinite(extra.weight) && extra.weight >= 0) load().weights[reason] = extra.weight;
+  if (Number.isFinite(extra.score)) { p.gameScore = extra.score; p.gameScoreAt = ts; }
+  raise(p, reason, detail, ts); save();
+}
 function beKick(line, ts = Date.now()) {
   const m = BE_RE.exec(line || ''); if (!m) return null;
   const reason = m[1];
@@ -151,7 +159,7 @@ function accuracyOf(p) {
   const total = Object.values(p.parts || {}).reduce((a, b) => a + b, 0);
   return { hitsPerKill: p.kills ? +(p.hits / p.kills).toFixed(1) : null, headshotPct: p.hits ? Math.round(100 * p.headshots / p.hits) : null, avgHitDist: p.hitDistN ? Math.round(p.hitDistSum / p.hitDistN) : null, parts: Object.entries(p.parts || {}).sort((a, b) => b[1] - a[1]).map(([part, n]) => ({ part, n, pct: total ? Math.round(100 * n / total) : 0 })) };
 }
-function forPlayer(keyOrName) { const d = load(); const p = d.players[keyOrName] || Object.values(d.players).find(x => x.name === keyOrName); if (!p) return null; return { dealt: Math.round(p.dealt), taken: Math.round(p.taken), hits: p.hits, hitsTaken: p.hitsTaken, headshots: p.headshots, longestKill: Math.round(p.longestKill), avgKillDist: p.distN ? Math.round(p.distSum / p.distN) : null, favourite: Object.entries(p.killsBy).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w, n]) => `${w} ×${n}`).join(', '), deathsBy: Object.entries(p.deathsBy).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w, n]) => `${w} ×${n}`).join(', '), builds: p.builds, accuracy: accuracyOf(p), flags: Object.entries(p.flags || {}).map(([reason, n]) => ({ reason, n })), flagScore: p.flagScore || 0, lastFlag: p.lastFlag || null, flagWindows: windows(p), flagHistory: (p.flagEvents || []).slice(-20).reverse().map(e => ({ ts: e[0], reason: e[1], detail: e[2] })), ping: pingOf(p.name) }; }
+function forPlayer(keyOrName) { const d = load(); const p = d.players[keyOrName] || Object.values(d.players).find(x => x.name === keyOrName); if (!p) return null; return { dealt: Math.round(p.dealt), taken: Math.round(p.taken), hits: p.hits, hitsTaken: p.hitsTaken, headshots: p.headshots, longestKill: Math.round(p.longestKill), avgKillDist: p.distN ? Math.round(p.distSum / p.distN) : null, favourite: Object.entries(p.killsBy).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w, n]) => `${w} ×${n}`).join(', '), deathsBy: Object.entries(p.deathsBy).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w, n]) => `${w} ×${n}`).join(', '), builds: p.builds, accuracy: accuracyOf(p), flags: Object.entries(p.flags || {}).map(([reason, n]) => ({ reason, n })), flagScore: p.flagScore || 0, gameScore: p.gameScore ?? null, lastFlag: p.lastFlag || null, flagWindows: windows(p), flagHistory: (p.flagEvents || []).slice(-20).reverse().map(e => ({ ts: e[0], reason: e[1], detail: e[2] })), ping: pingOf(p.name) }; }
 function pingOf(name) { try { return require('./netwatch').pingStats(name); } catch { return null; } }
 // since = epoch ms (0 = all time): flags and score counted only inside the window
 function suspicious(since = 0) {
@@ -161,7 +169,7 @@ function suspicious(since = 0) {
     const counts = {}; for (const e of evs) counts[e[1]] = (counts[e[1]] || 0) + 1;
     const useAll = !since && !evs.length && p.flagScore; // records from before the history existed
     const flags = useAll ? p.flags : counts;
-    const score = useAll ? p.flagScore : Object.entries(counts).reduce((a, [r, n]) => a + (FLAG_WEIGHT[r] || 1) * Math.min(n, 5), 0);
+    const score = useAll ? p.flagScore : Object.entries(counts).reduce((a, [r, n]) => a + weightOf(r) * Math.min(n, 5), 0);
     return { name: p.name, score, count: useAll ? Object.values(p.flags).reduce((a, b) => a + b, 0) : evs.length, flags: Object.entries(flags).map(([r, n]) => `${r} ×${n}`).join(', '), last: p.lastFlag ? `${p.lastFlag.reason}: ${p.lastFlag.detail}` : '', lastAt: p.lastFlagAt, hits: p.hits, headshotPct: p.hits ? Math.round(100 * p.headshots / p.hits) : 0, windows: windows(p), ping: pingOf(p.name) };
   }).filter(p => p.score > 0).sort((a, b) => b.score - a.score).slice(0, 30);
 }
