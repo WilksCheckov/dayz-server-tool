@@ -327,6 +327,9 @@ write('drpa_anticheat.layout', content('ac_root', [
   button('ac_exempt', 750, 132, 190, 30, 'Exempt 1 h (this check)'),
   button('ac_exemptall', 750, 168, 190, 30, 'Exempt 1 h (everything)'),
   button('ac_tp', 750, 212, 190, 30, 'TP to the flag spot'),
+  button('ac_bait', 750, 264, 190, 30, 'Place bait zones'),
+  button('ac_baitkind', 750, 300, 190, 30, 'Zone kind: decoy'),
+  button('ac_baitr', 750, 336, 190, 30, 'Zone radius: 100 m'),
 ]));
 
 // ------------------------------------------------------------------ staff: Death and Ticket context (open from a ticket)
