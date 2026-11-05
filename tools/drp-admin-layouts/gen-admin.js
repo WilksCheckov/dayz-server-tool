@@ -45,7 +45,7 @@ fs.mkdirSync(OUT, { recursive: true });
 // ------------------------------------------------------------------ toolbar (the admin menu itself)
 // Full-screen, transparent frame; the toolbar is a bar along the top, stretched by script to the screen width.
 const TB = 40;
-const toolbarButtons = [['tb_players', 'Players', 110], ['tb_info', 'Player info', 120], ['tb_spawner', 'Item spawner', 130], ['tb_teleports', 'Teleports', 110], ['tb_map', 'Map', 70], ['tb_tickets', 'Tickets', 110], ['tb_env', 'Environment', 120], ['tb_server', 'Server info', 110], ['tb_self', 'Cheats', 90], ['tb_editor', 'Editor', 90], ['tb_esp', 'ESP', 70], ['tb_modcfg', 'Mod config', 110]];
+const toolbarButtons = [['tb_players', 'Players', 110], ['tb_info', 'Player info', 120], ['tb_spawner', 'Item spawner', 130], ['tb_teleports', 'Teleports', 110], ['tb_map', 'Map', 70], ['tb_tickets', 'Tickets', 110], ['tb_env', 'Environment', 120], ['tb_server', 'Server info', 110], ['tb_self', 'Cheats', 90], ['tb_editor', 'Editor', 90], ['tb_modcfg', 'Mod config', 110]];
 let tx = 170;
 const tbChildren = [text('tb_title', 16, 0, 150, TB, 'DRP Admin', { bold: true, size: 18 })];
 for (const [id, lbl, w] of toolbarButtons) { tbChildren.push(button(id, tx, 5, w, TB - 10, lbl, { size: 14 })); tx += w + 6; }
@@ -396,19 +396,8 @@ write('drpa_editmode.layout', {
   ],
 });
 
-// ------------------------------------------------------------------ staff: ESP (window, overlay root, one label)
-write('drpa_espwin.layout', content('es_root', [
-  button('es_on', 8, 8, 320, 30, 'ESP on / off', { color: BTN_ACCENT }),
-  button('es_players', 8, 44, 320, 30, 'Players'),
-  button('es_vehicles', 8, 80, 320, 30, 'Vehicles'),
-  button('es_creatures', 8, 116, 320, 30, 'Infected & animals'),
-  button('es_base', 8, 152, 320, 30, 'Base parts & tents'),
-  button('es_items', 8, 188, 320, 30, 'Loose items'),
-  text('es_range_lbl', 8, 226, 110, 24, 'Range', { size: 13 }),
-  bar('es_range', 122, 230, 200, 18),
-  multiText('es_info', 8, 260, 320, 100, '', 12),
-]));
-// the overlay: full screen, under the admin windows, never takes the mouse
+// ------------------------------------------------------------------ staff: ESP (overlay root, one label; its controls are in Cheats)
+// the overlay: full screen, under the admin windows, never takes the mouse; the canvas draws the facing lines
 fs.writeFileSync(path.join(OUT, 'drpa_esp.layout'), `FrameWidgetClass drpa_esp_root {
  ignorepointer 1
  position 0 0
@@ -418,6 +407,17 @@ fs.writeFileSync(path.join(OUT, 'drpa_esp.layout'), `FrameWidgetClass drpa_esp_r
  hexactsize 0
  vexactsize 0
  priority 1
+ {
+  CanvasWidgetClass es_canvas {
+   ignorepointer 1
+   position 0 0
+   size 1 1
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+  }
+ }
 }`);
 fs.writeFileSync(path.join(OUT, 'drpa_esp_label.layout'), `TextWidgetClass drpa_esp_label {
  ignorepointer 1
@@ -516,7 +516,18 @@ write('drpa_self.layout', content('sf_root', [
   button('sf_body', 8, 340, 260, 30, 'Leave freecam: my body here', { color: BTN_ACCENT }),
   button('sf_copypos', 8, 380, 127, 30, 'Copy my position', { size: 13 }),
   button('sf_dupe', 141, 380, 127, 30, 'Duplicate in hands', { size: 13 }),
-  multiText('sf_active', 8, 420, 260, 60, '', 13),
+  // ESP (was its own window)
+  text('es_head', 8, 418, 260, 22, 'ESP', { size: 14 }),
+  button('es_on', 8, 442, 260, 30, 'ESP on / off', { color: BTN_ACCENT }),
+  button('es_players', 8, 478, 127, 30, 'Players', { size: 13 }),
+  button('es_vehicles', 141, 478, 127, 30, 'Vehicles', { size: 13 }),
+  button('es_creatures', 8, 514, 127, 30, 'Infected & animals', { size: 13 }),
+  button('es_base', 141, 514, 127, 30, 'Base parts & tents', { size: 13 }),
+  button('es_items', 8, 550, 127, 30, 'Loose items', { size: 13 }),
+  button('es_facing', 141, 550, 127, 30, 'Facing lines', { size: 13 }),
+  text('es_range_lbl', 8, 588, 110, 24, 'Range', { size: 13 }),
+  bar('es_range', 122, 592, 146, 18),
+  multiText('sf_active', 8, 622, 260, 60, '', 13),
 ]));
 
 // ------------------------------------------------------------------ admin notices: one box, bottom right, never takes the mouse
