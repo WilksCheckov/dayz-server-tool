@@ -20,17 +20,27 @@ function flagCfg() { try { return { headshotRate: 0.55, minHitsForRate: 25, long
 const FLAG_WEIGHT = { 'duplicate item': 4, 'headshot rate': 2, 'long-range headshot': 2, 'multi-target burst': 3, 'impossible movement': 3, 'teleport without admin action': 3, 'extreme-range kill': 1, 'kill burst': 2, 'rapid relogs': 3, 'combat logging': 1, 'BattlEye kick': 4, 'high ping': 1, 'ping spikes': 2, 'lag switch': 3 };
 // DRP_Admin sends each flag's weight from its anticheat.json (an admin may change them there); the last one seen wins.
 function weightOf(r) { return load().weights[r] ?? FLAG_WEIGHT[r] ?? 1; }
-function raise(p, reason, detail, ts) {
+// The checks DRP_Admin runs in game ("ac" in its mod_start), by the reason they flag: while the game reports one, the
+// app's own copy of it stays quiet, so nothing is flagged twice.
+const GAME_CHECK = { 'impossible movement': 'move.speed', 'teleport without admin action': 'move.teleport', 'headshot rate': 'combat.headshotRate', 'long-range headshot': 'combat.longHeadshot', 'multi-target burst': 'combat.burst', 'kill burst': 'combat.killBurst', 'extreme-range kill': 'combat.extremeKill', 'rapid relogs': 'session.relog', 'combat logging': 'session.combatLog', 'high ping': 'net.highPing', 'ping spikes': 'net.spikes', 'lag switch': 'net.lagSwitch', 'duplicate item': 'items.dupe' };
+function gameDoes(reason) { const id = GAME_CHECK[reason]; if (!id) return false; try { return require('./drpadmin').gameChecks().has(id); } catch { return false; } }
+// flagEvents rows: [ts, reason, detail, game flag id or null, dismissed, game check id or null]
+function recount(p) {
+  p.flagScore = Object.entries(p.flags).reduce((a, [r, n]) => a + weightOf(r) * Math.min(n, 5), 0);
+}
+function raise(p, reason, detail, ts, fromGame = false) {
+  if (!fromGame && gameDoes(reason)) return false;
   // The player's ping at the time (netwatch.js), so a jump during lag reads differently from a clean speed hack.
   try { if (!/ · ping \d/.test(String(detail))) detail = String(detail || '') + require('./netwatch').pingNote(p.name); } catch { /* no ping data */ }
   p.flags[reason] = (p.flags[reason] || 0) + 1;
-  p.flagScore = Object.entries(p.flags).reduce((a, [r, n]) => a + weightOf(r) * Math.min(n, 5), 0);
+  recount(p);
   p.lastFlag = { reason, detail, ts }; p.lastFlagAt = ts;
   p.flagEvents = p.flagEvents || []; p.flagEvents.push([ts, reason, String(detail || '').slice(0, 120)]); if (p.flagEvents.length > 300) p.flagEvents.shift();
   const c = flagCfg();
   if (p.flagScore >= c.alertScore) { try { require('./watchlist').autoFlag(p.key, p.name, p.flagScore, c.alertScore, Object.entries(p.flags).map(([r, n]) => r + ' ×' + n).join(', ')); } catch { /* no watchlist */ } }
   if (p.flagScore >= c.alertScore) { try { require('./alerts').alert('suspicious-activity', `Suspicious combat: ${p.name}`, `${reason}: ${detail}\nScore ${p.flagScore}: ${Object.entries(p.flags).map(([r, n]) => r + ' ×' + n).join(', ')}`); } catch { /* ignore */ } }
   emitRef('players:changed', {});
+  return true;
 }
 function checkMovement(p, pos, ts) {
   if (!pos) return;
@@ -142,7 +152,43 @@ function flagExternal(key, name, reason, detail, ts = Date.now(), extra = {}) {
   const p = player(key, name);
   if (Number.isFinite(extra.weight) && extra.weight >= 0) load().weights[reason] = extra.weight;
   if (Number.isFinite(extra.score)) { p.gameScore = extra.score; p.gameScoreAt = ts; }
-  raise(p, reason, detail, ts); save();
+  if (extra.steam) p.steam = extra.steam;
+  if (raise(p, reason, detail, ts, !!extra.fromGame) && extra.fromGame) { const ev = p.flagEvents[p.flagEvents.length - 1]; ev[3] = Number.isFinite(extra.id) ? extra.id : null; ev[4] = false; ev[5] = extra.check || null; }
+  save();
+}
+// ---------- false flags: dismissed flags stay in the history (marked) and stop counting ----------
+function dismissRow(p, ev, note) {
+  if (ev[4]) return false;
+  ev[4] = true; ev[6] = note || '';
+  if (p.flags[ev[1]]) { p.flags[ev[1]]--; if (p.flags[ev[1]] <= 0) delete p.flags[ev[1]]; }
+  return true;
+}
+function afterClear(p) {
+  recount(p);
+  if (p.flagScore < flagCfg().alertScore) { try { require('./watchlist').removeAuto(p.key); } catch { /* no watchlist */ } }
+  save(); emitRef('players:changed', {});
+}
+function findPlayer(keyOrSteam) { const d = load(); return d.players[keyOrSteam] || Object.values(d.players).find(x => x.steam === keyOrSteam || x.name === keyOrSteam) || null; }
+// one flag: by the game's flag id, or by its time and reason (flags the app made itself)
+function dismissFlag({ key, gameId, ts, reason, note } = {}) {
+  const d = load(); let hit = null;
+  for (const p of key ? [findPlayer(key)].filter(Boolean) : Object.values(d.players)) {
+    const ev = (p.flagEvents || []).find(e => (gameId != null && e[3] === gameId) || (gameId == null && e[0] === ts && e[1] === reason));
+    if (ev) { if (dismissRow(p, ev, note)) hit = p; break; }
+  }
+  if (hit) afterClear(hit);
+  return !!hit;
+}
+// every flag of a player, or of one reason / game check
+function clearFlags({ key, reason = '', check = '', note } = {}) {
+  const p = findPlayer(key); if (!p) return 0;
+  let n = 0;
+  for (const ev of p.flagEvents || []) if ((!reason || ev[1] === reason) && (!check || ev[5] === check) && dismissRow(p, ev, note)) n++;
+  // counts from before the history existed
+  if (!reason && !check) p.flags = {};
+  else if (reason && !(p.flagEvents || []).some(e => e[1] === reason && !e[4])) delete p.flags[reason];
+  afterClear(p);
+  return n;
 }
 function beKick(line, ts = Date.now()) {
   const m = BE_RE.exec(line || ''); if (!m) return null;
@@ -153,24 +199,24 @@ function beKick(line, ts = Date.now()) {
   raise(p, 'BattlEye kick', reason, ts); save();
   return { name, reason };
 }
-function countSince(p, since) { return (p.flagEvents || []).filter(e => e[0] >= since).length; }
+function countSince(p, since) { return (p.flagEvents || []).filter(e => e[0] >= since && !e[4]).length; }
 function windows(p) { const now = Date.now(); return { day: countSince(p, now - 86400000), week: countSince(p, now - 7 * 86400000), month: countSince(p, now - 30 * 86400000), all: (p.flagEvents || []).length || Object.values(p.flags || {}).reduce((a, b) => a + b, 0) }; }
 function accuracyOf(p) {
   const total = Object.values(p.parts || {}).reduce((a, b) => a + b, 0);
   return { hitsPerKill: p.kills ? +(p.hits / p.kills).toFixed(1) : null, headshotPct: p.hits ? Math.round(100 * p.headshots / p.hits) : null, avgHitDist: p.hitDistN ? Math.round(p.hitDistSum / p.hitDistN) : null, parts: Object.entries(p.parts || {}).sort((a, b) => b[1] - a[1]).map(([part, n]) => ({ part, n, pct: total ? Math.round(100 * n / total) : 0 })) };
 }
-function forPlayer(keyOrName) { const d = load(); const p = d.players[keyOrName] || Object.values(d.players).find(x => x.name === keyOrName); if (!p) return null; return { dealt: Math.round(p.dealt), taken: Math.round(p.taken), hits: p.hits, hitsTaken: p.hitsTaken, headshots: p.headshots, longestKill: Math.round(p.longestKill), avgKillDist: p.distN ? Math.round(p.distSum / p.distN) : null, favourite: Object.entries(p.killsBy).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w, n]) => `${w} ×${n}`).join(', '), deathsBy: Object.entries(p.deathsBy).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w, n]) => `${w} ×${n}`).join(', '), builds: p.builds, accuracy: accuracyOf(p), flags: Object.entries(p.flags || {}).map(([reason, n]) => ({ reason, n })), flagScore: p.flagScore || 0, gameScore: p.gameScore ?? null, lastFlag: p.lastFlag || null, flagWindows: windows(p), flagHistory: (p.flagEvents || []).slice(-20).reverse().map(e => ({ ts: e[0], reason: e[1], detail: e[2] })), ping: pingOf(p.name) }; }
+function forPlayer(keyOrName) { const d = load(); const p = d.players[keyOrName] || Object.values(d.players).find(x => x.name === keyOrName); if (!p) return null; return { dealt: Math.round(p.dealt), taken: Math.round(p.taken), hits: p.hits, hitsTaken: p.hitsTaken, headshots: p.headshots, longestKill: Math.round(p.longestKill), avgKillDist: p.distN ? Math.round(p.distSum / p.distN) : null, favourite: Object.entries(p.killsBy).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w, n]) => `${w} ×${n}`).join(', '), deathsBy: Object.entries(p.deathsBy).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w, n]) => `${w} ×${n}`).join(', '), builds: p.builds, accuracy: accuracyOf(p), flags: Object.entries(p.flags || {}).map(([reason, n]) => ({ reason, n })), flagScore: p.flagScore || 0, gameScore: p.gameScore ?? null, lastFlag: p.lastFlag || null, flagWindows: windows(p), flagHistory: (p.flagEvents || []).slice(-20).reverse().map(e => ({ ts: e[0], reason: e[1], detail: e[2], gameId: e[3] ?? null, dismissed: !!e[4], note: e[6] || '' })), key: p.key, steam: p.steam || null, ping: pingOf(p.name) }; }
 function pingOf(name) { try { return require('./netwatch').pingStats(name); } catch { return null; } }
 // since = epoch ms (0 = all time): flags and score counted only inside the window
 function suspicious(since = 0) {
   const d = load();
   return Object.values(d.players).map(p => {
-    const evs = (p.flagEvents || []).filter(e => e[0] >= since);
+    const evs = (p.flagEvents || []).filter(e => e[0] >= since && !e[4]);
     const counts = {}; for (const e of evs) counts[e[1]] = (counts[e[1]] || 0) + 1;
     const useAll = !since && !evs.length && p.flagScore; // records from before the history existed
     const flags = useAll ? p.flags : counts;
     const score = useAll ? p.flagScore : Object.entries(counts).reduce((a, [r, n]) => a + weightOf(r) * Math.min(n, 5), 0);
-    return { name: p.name, score, count: useAll ? Object.values(p.flags).reduce((a, b) => a + b, 0) : evs.length, flags: Object.entries(flags).map(([r, n]) => `${r} ×${n}`).join(', '), last: p.lastFlag ? `${p.lastFlag.reason}: ${p.lastFlag.detail}` : '', lastAt: p.lastFlagAt, hits: p.hits, headshotPct: p.hits ? Math.round(100 * p.headshots / p.hits) : 0, windows: windows(p), ping: pingOf(p.name) };
+    return { key: p.key, steam: p.steam || null, name: p.name, score, count: useAll ? Object.values(p.flags).reduce((a, b) => a + b, 0) : evs.length, flags: Object.entries(flags).map(([r, n]) => `${r} ×${n}`).join(', '), last: p.lastFlag ? `${p.lastFlag.reason}: ${p.lastFlag.detail}` : '', lastAt: p.lastFlagAt, hits: p.hits, headshotPct: p.hits ? Math.round(100 * p.headshots / p.hits) : 0, windows: windows(p), ping: pingOf(p.name) };
   }).filter(p => p.score > 0).sort((a, b) => b.score - a.score).slice(0, 30);
 }
 function clear() { db = null; try { fs.unlinkSync(file()); } catch { /* ignore */ } load(); }
@@ -184,4 +230,4 @@ function rebuild() {
   save(); return { files: files.length, events: n };
 }
 function init(emit) { emitRef = emit; load(); }
-module.exports = { init, record, overview, forPlayer, rebuild, clear, parseAttack, suspicious, beKick, flagExternal };
+module.exports = { init, record, overview, forPlayer, rebuild, clear, parseAttack, suspicious, beKick, flagExternal, dismissFlag, clearFlags, gameDoes, GAME_CHECK };

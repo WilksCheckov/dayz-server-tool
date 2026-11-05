@@ -52,7 +52,8 @@ t.ok('every in-game permission is in the portal catalogue', da.INGAME_PERMS.ever
 const OTHER_MODS = ['admin.industry', 'admin.bases'];	// checked by DRP_Industry and DRP_Bases, not by DRP_Admin
 const modSrc = 'P:\\DRP_Admin\\scripts\\3_Game\\DRPA_Common.c';
 if (fs.existsSync(modSrc)) {
-  const inMod = [...fs.readFileSync(modSrc, 'utf8').matchAll(/DRPA_PERM_\w+\s*=\s*"([^"]+)"/g)].map(m => m[1]);
+  const modSrc3 = 'P:/DRP_Admin/scripts/3_Game/DRPA_AcCommon.c';	// the Anticheat window's permission
+  const inMod = [...(fs.readFileSync(modSrc, 'utf8') + (fs.existsSync(modSrc3) ? fs.readFileSync(modSrc3, 'utf8') : '')).matchAll(/DRPA_PERM_\w+\s*=\s*"([^"]+)"/g)].map(m => m[1]);
   const want = da.INGAME_PERMS.filter(x => !OTHER_MODS.includes(x));
   const missing = want.filter(x => !inMod.includes(x)), extra = inMod.filter(x => !want.includes(x));
   t.ok("the mod's permission constants match the app's in-game list", !missing.length && !extra.length, `missing in mod: ${missing.join()} · only in mod: ${extra.join()}`);

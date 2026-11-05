@@ -45,7 +45,7 @@ fs.mkdirSync(OUT, { recursive: true });
 // ------------------------------------------------------------------ toolbar (the admin menu itself)
 // Full-screen, transparent frame; the toolbar is a bar along the top, stretched by script to the screen width.
 const TB = 40;
-const toolbarButtons = [['tb_players', 'Players', 110], ['tb_info', 'Player info', 120], ['tb_spawner', 'Item spawner', 130], ['tb_teleports', 'Teleports', 110], ['tb_map', 'Map', 70], ['tb_tickets', 'Tickets', 110], ['tb_env', 'Environment', 120], ['tb_server', 'Server info', 110], ['tb_self', 'Cheats', 90], ['tb_editor', 'Editor', 90], ['tb_modcfg', 'Mod config', 110]];
+const toolbarButtons = [['tb_players', 'Players', 110], ['tb_info', 'Player info', 120], ['tb_spawner', 'Item spawner', 130], ['tb_teleports', 'Teleports', 110], ['tb_map', 'Map', 70], ['tb_tickets', 'Tickets', 110], ['tb_env', 'Environment', 120], ['tb_server', 'Server info', 110], ['tb_self', 'Cheats', 90], ['tb_editor', 'Editor', 90], ['tb_modcfg', 'Mod config', 110], ['tb_ac', 'Anticheat', 100]];
 let tx = 170;
 const tbChildren = [text('tb_title', 16, 0, 150, TB, 'DRP Admin', { bold: true, size: 18 })];
 for (const [id, lbl, w] of toolbarButtons) { tbChildren.push(button(id, tx, 5, w, TB - 10, lbl, { size: 14 })); tx += w + 6; }
@@ -310,6 +310,23 @@ write('drpa_tickets.layout', content('tk_root', [
   button('tk_refund', 730, 312, 180, 30, 'Refund the death'),
   button('tk_death', 730, 356, 180, 30, 'Death details'),
   button('tk_context', 730, 392, 180, 30, 'Context & admin log'),
+]));
+
+// ------------------------------------------------------------------ staff: Anticheat window
+write('drpa_anticheat.layout', content('ac_root', [
+  button('ac_filter', 8, 8, 200, 28, 'Show: everyone', { size: 13 }),
+  button('ac_refresh', 214, 8, 96, 28, 'Refresh', { size: 13 }),
+  list('ac_players', 8, 42, 302, 150, 6),
+  list('ac_list', 8, 198, 302, 300, 14),
+  multiText('ac_detail', 318, 8, 420, 330, 'Pick a flag in the list.', 13),
+  label('ac_reason_l', 318, 344, 420, 'Reason (needed to dismiss, clear or exempt)'),
+  edit('ac_reason', 318, 370, 420, 28),
+  button('ac_dismiss', 750, 8, 190, 30, 'Dismiss flag (false)', { color: BTN_ACCENT }),
+  button('ac_clearcheck', 750, 52, 190, 30, 'Clear this check'),
+  button('ac_clearall', 750, 88, 190, 30, 'Clear all their flags'),
+  button('ac_exempt', 750, 132, 190, 30, 'Exempt 1 h (this check)'),
+  button('ac_exemptall', 750, 168, 190, 30, 'Exempt 1 h (everything)'),
+  button('ac_tp', 750, 212, 190, 30, 'TP to the flag spot'),
 ]));
 
 // ------------------------------------------------------------------ staff: Death and Ticket context (open from a ticket)

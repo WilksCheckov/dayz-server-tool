@@ -94,4 +94,27 @@ fs.appendFileSync(ev, JSON.stringify({ t: stamp(new Date()), ev: 'flag', by: { i
 da.ingest();
 const cw = t.mod('combat').forPlayer('GW');
 t.ok('a mod flag carries its weight and score', cw && cw.flagScore === 3 && cw.gameScore === 3, JSON.stringify(cw && { s: cw.flagScore, g: cw.gameScore }));
+// a game flag carries its id; dismissing it in game takes it out of the score, clearing takes the rest
+fs.appendFileSync(ev, JSON.stringify({ t: stamp(new Date()), ev: 'flag', id: 41, check: 'move.speed', by: { id: 'GD', steam: '76561198000000011', name: 'Dee' }, reason: 'impossible movement', detail: '40 m in 1 s', weight: 3, score: 3 }) + '\n');
+fs.appendFileSync(ev, JSON.stringify({ t: stamp(new Date()), ev: 'flag', id: 42, check: 'combat.los', by: { id: 'GD', steam: '76561198000000011', name: 'Dee' }, reason: 'shot through a wall', detail: 'through Land_Wall', weight: 2, score: 5 }) + '\n');
+da.ingest();
+let cd = t.mod('combat').forPlayer('GD');
+t.ok('two game flags count', cd && cd.flagScore === 5 && cd.flagHistory[0].gameId === 42, JSON.stringify(cd && { s: cd.flagScore, h: cd.flagHistory }));
+fs.appendFileSync(ev, JSON.stringify({ t: stamp(new Date()), ev: 'flag_dismiss', by: { id: 'GA', steam: '76561198000000001', name: 'Admin' }, id: 41, steam: '76561198000000011', check: 'move.speed', why: 'vehicle' }) + '\n');
+da.ingest();
+cd = t.mod('combat').forPlayer('GD');
+t.ok('a flag dismissed in game stops counting and stays marked', cd.flagScore === 2 && cd.flagHistory.find(h => h.gameId === 41).dismissed, JSON.stringify({ s: cd.flagScore }));
+fs.appendFileSync(ev, JSON.stringify({ t: stamp(new Date()), ev: 'flag_clear', by: { id: 'GA', steam: '76561198000000001', name: 'Admin' }, steam: '76561198000000011', check: '', why: 'tested' }) + '\n');
+da.ingest();
+cd = t.mod('combat').forPlayer('GD');
+t.ok('clearing a player in game leaves no score', cd.flagScore === 0 && cd.flagHistory.every(h => h.dismissed), JSON.stringify({ s: cd.flagScore }));
+t.ok('the app dismisses its own flags by time and reason', (() => { t.mod('combat').flagExternal('GE', 'Em', 'BattlEye kick', 'Script Restriction #58', 1000); const ok = t.mod('combat').dismissFlag({ key: 'GE', ts: 1000, reason: 'BattlEye kick', note: 'x' }); return ok && t.mod('combat').forPlayer('GE').flagScore === 0; })());
+// the game reports its checks at start: the app's own copy of a reported check stays quiet
+fs.appendFileSync(ev, JSON.stringify({ t: stamp(new Date()), ev: 'mod_start', mod: 'DRP_Admin', version: '0.3.0', protocol: 1, ac: ['move.speed', 'items.dupe'] }) + '\n');
+da.ingest();
+t.ok('the game lists its checks', da.gameChecks().has('move.speed'));
+t.mod('combat').flagExternal('GF', 'Fay', 'impossible movement', 'netwatch saw 500 m', Date.now());
+t.mod('combat').flagExternal('GF', 'Fay', 'ping spikes', '3 spikes', Date.now());
+const cf2 = t.mod('combat').forPlayer('GF');
+t.ok('an app check the game runs is skipped, others are kept', cf2 && !cf2.flags.some(f => f.reason === 'impossible movement') && cf2.flags.some(f => f.reason === 'ping spikes'), JSON.stringify(cf2 && cf2.flags));
 t.done();

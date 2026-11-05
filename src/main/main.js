@@ -497,6 +497,10 @@ handle('deathlog:removeBridge', () => deathlog.removeBridge());
 handle('deathlog:openBridgeDir', () => { const d = deathlog.bridgeDir(); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
 handle('combat:suspicious', (since) => combat.suspicious(Number(since) || 0));
 handle('combat:rebuild', () => combat.rebuild());
+handle('combat:flags', (key) => { const p = combat.forPlayer(key); return p ? p.flagHistory : []; });
+// a false flag dismissed / a player's flags cleared in the app: the same in game (DRP_Admin) when the flag is the game's
+handle('combat:dismissFlag', (o) => { o = o || {}; if (!String(o.why || '').trim()) throw new Error('Give a reason.'); const ok = combat.dismissFlag({ key: o.key, gameId: o.gameId ?? null, ts: o.ts, reason: o.reason, note: `dismissed in the app: ${o.why}` }); if (o.gameId != null) require('./drpadmin').anticheatCommand({ op: 'dismiss', id: Number(o.gameId), why: String(o.why), by: 'Admin Tool' }); return ok; });
+handle('combat:clearFlags', (o) => { o = o || {}; if (!String(o.why || '').trim()) throw new Error('Give a reason.'); const n = combat.clearFlags({ key: o.key, note: `cleared in the app: ${o.why}` }); if (o.steam) require('./drpadmin').anticheatCommand({ op: 'clear', steam: String(o.steam), check: '', why: String(o.why), by: 'Admin Tool' }); return n; });
 // ---- diagnostics: the tool's own log and a shareable bundle ----
 handle('app:openLogDir', () => { const p = toollog.path(); if (p && fs.existsSync(p)) shell.showItemInFolder(p); else shell.openPath(app.getPath('userData')); return p; });
 handle('app:exportDiagnostics', async () => {

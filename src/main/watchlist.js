@@ -49,6 +49,9 @@ function remove(idOrSteam, by = 'app') {
   return true;
 }
 
+// flags cleared below the alert score: an entry the app added by itself goes again (a staff entry stays)
+function removeAuto(key) { const e = key && load().entries[key]; if (e && e.source === 'auto') remove(key, 'automatic'); }
+
 // every entry with what the app knows about the player: online, playtime, sessions, deaths, suspicious-activity score
 function list() {
   const out = [];
@@ -96,4 +99,4 @@ function writeOut() {
 function audit(by, action, details) { try { require('./audit').log('app', by, action, details); } catch { /* ignore */ } }
 
 function init(emit) { emitRef = emit; load(); writeOut(); }
-module.exports = { init, add, remove, find, list, onConnect, autoFlag, writeOut, cfg, CONFIDENCE, SOURCES };
+module.exports = { init, add, remove, removeAuto, find, list, onConnect, autoFlag, writeOut, cfg, CONFIDENCE, SOURCES };

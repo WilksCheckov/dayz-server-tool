@@ -122,6 +122,10 @@ function ensure() {
   } catch (e) { emitRef('console', { source: 'drpadmin', line: 'DRP_Admin mod: ' + e.message }); return { action: 'error', error: e.message }; }
 }
 function active() { return cfg().enabled && fs.existsSync(path.join(modDir(), 'addons', PBO)); }
+// the anticheat checks the game runs (its last mod_start, while DRP_Admin is in use): the app skips its own copy of each
+function gameChecks() { const m = load().lastModStart; if (!m || !m.ac || !m.ac.length) return new Set(); if (!active() && Date.now() - m.ts > 48 * 3600000) return new Set(); return new Set(m.ac); }
+// an admin in the app dismissed or cleared flags: the game does the same (DRP_Admin reads ac_cmd.jsonl every 10 s)
+function anticheatCommand(cmd) { const dir = path.join(settings.paths().profilesDir, 'DayZAdminTools'); fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(path.join(dir, 'ac_cmd.jsonl'), JSON.stringify({ t: new Date().toISOString(), ...cmd }) + '\n'); }
 function launchMod() { return active() ? MOD_FOLDER : null; }
 
 // ---------- events ----------
@@ -143,16 +147,21 @@ function ingest() {
       if (!j || typeof j.ev !== 'string') continue;
       j.ts = parseStamp(j.t); delete j.t;
       if (j.ev === 'start') d.lastStart = { ts: j.ts, world: j.world || null, version: j.version || null };
-      if (j.ev === 'mod_start') d.lastModStart = { ts: j.ts, version: j.version || null, protocol: Number(j.protocol) || 0 };
+      if (j.ev === 'mod_start') d.lastModStart = { ts: j.ts, version: j.version || null, protocol: Number(j.protocol) || 0, ac: Array.isArray(j.ac) ? j.ac.map(String) : [] };
       fresh.push(j);
     }
   } finally { fs.closeSync(fd); }
   for (const e of fresh) if (e.ev === 'admin') { auditAdmin(e); try { require('./netwatch').noteGameTeleport(e); } catch { /* no movement watch */ } }
-  // anticheat checks the mod makes on hits (melee reach, beyond a weapon's range, admins hurting players while
-  // invisible or in god mode): suspicious activity, which alerts and feeds the watchlist
+  // the in-game anticheat's flags (DRPA_Anticheat): suspicious activity, which alerts and feeds the watchlist; and
+  // what admins undid in game (a dismissed false flag, a player's flags cleared)
   for (const e of fresh) {
-    if (e.ev !== 'flag' || !e.by || Date.now() - e.ts > AUDIT_WINDOW_MS) continue;
-    try { require('./combat').flagExternal(e.by.id || e.by.steam || e.by.name, e.by.name, String(e.reason || 'mod check'), String(e.detail || ''), e.ts, { weight: Number(e.weight), score: Number(e.score) }); } catch (err) { emitRef('console', { source: 'drpadmin', line: 'Anticheat flag not recorded: ' + err.message }); }
+    if (!e.by || Date.now() - e.ts > AUDIT_WINDOW_MS) continue;
+    try {
+      const combat = require('./combat');
+      if (e.ev === 'flag') combat.flagExternal(e.by.id || e.by.steam || e.by.name, e.by.name, String(e.reason || 'mod check'), String(e.detail || ''), e.ts, { weight: Number(e.weight), score: Number(e.score), id: Number(e.id), check: e.check || null, steam: e.by.steam || null, fromGame: true });
+      else if (e.ev === 'flag_dismiss') combat.dismissFlag({ key: e.steam, gameId: Number(e.id), note: `dismissed in game by ${e.by.name || 'an admin'}: ${e.why || ''}` });
+      else if (e.ev === 'flag_clear') combat.clearFlags({ key: e.steam, check: e.check || '', note: `cleared in game by ${e.by.name || 'an admin'}: ${e.why || ''}` });
+    } catch (err) { emitRef('console', { source: 'drpadmin', line: 'Anticheat event not recorded: ' + err.message }); }
   }
   if (!fresh.length) { save(); return 0; }
   d.events.push(...fresh); if (d.events.length > MAX_EVENTS) d.events.splice(0, d.events.length - MAX_EVENTS);
@@ -221,7 +230,7 @@ function auditAdmin(e) {
 // admin.menu permission, with their in-game permissions; plus the owner Steam ids from the DRP_Admin card ("*").
 // The mod re-reads it every 30 s. Written only when it changed; never emptied while it still lists someone (so a
 // hand-made file survives until the portal has at least one in-game admin).
-const INGAME_PERMS = ['admin.menu', 'admin.players', 'admin.teleport', 'admin.teleport.manage', 'admin.heal', 'admin.kill', 'admin.god', 'admin.afflict', 'admin.spawn', 'admin.spawn.forbidden', 'admin.weather', 'admin.vehicles', 'admin.kits', 'admin.refund', 'admin.industry', 'admin.delete', 'admin.freecam', 'admin.editor', 'admin.esp', 'admin.bases', 'admin.modconfig', 'players.message', 'players.kick', 'players.ban', 'lists.manage', 'tickets.view', 'tickets.manage'];
+const INGAME_PERMS = ['admin.menu', 'admin.players', 'admin.teleport', 'admin.teleport.manage', 'admin.heal', 'admin.kill', 'admin.god', 'admin.afflict', 'admin.spawn', 'admin.spawn.forbidden', 'admin.weather', 'admin.vehicles', 'admin.kits', 'admin.refund', 'admin.industry', 'admin.delete', 'admin.freecam', 'admin.editor', 'admin.esp', 'admin.bases', 'admin.modconfig', 'admin.anticheat', 'players.message', 'players.kick', 'players.ban', 'lists.manage', 'tickets.view', 'tickets.manage'];
 function adminsFile() { return path.join(settings.paths().profilesDir, 'DRP_Admin', 'admins.json'); }
 function owners() { return (cfg().owners || []).map(s => String(s).trim()).filter(s => /^7656\d{13}$/.test(s)); }
 function computeAdmins() {
@@ -263,4 +272,4 @@ function housekeeping() {
 }
 
 function init(emit) { emitRef = emit; load(); try { syncAdmins(); } catch { /* no server folder yet */ } }
-module.exports = { init, status, clientStatus, installClientKeys, MOD_PROTOCOL, INGAME_PERMS, install, remove, setEnabled, ensure, active, launchMod, ingest, list, housekeeping, sources, buildHash, syncAdmins, computeAdmins, setOwners, owners, auditAdmin, MOD_FOLDER };
+module.exports = { init, status, clientStatus, installClientKeys, MOD_PROTOCOL, INGAME_PERMS, install, remove, setEnabled, ensure, active, launchMod, ingest, list, housekeeping, sources, buildHash, syncAdmins, computeAdmins, setOwners, owners, auditAdmin, gameChecks, anticheatCommand, MOD_FOLDER };
