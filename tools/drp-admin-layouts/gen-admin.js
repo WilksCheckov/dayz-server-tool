@@ -117,6 +117,17 @@ write('drpa_spawner.layout', content('sp_root', [
   // last, so it draws over the buttons below when open
   list('sp_liquid_list', 580, 180, 220, 300, 13),
 ]));
+// the weapon loadout window: opens next to the Item spawner when a weapon is picked (placed by script)
+write('drpa_loadout.layout', content('ld_root', [
+  text('ld_head', 8, 8, 360, 24, 'Pick a weapon in the Item spawner', { bold: true, size: 15 }),
+  label('ld_l_att', 8, 36, 360, 'Attachments (click to put on or take off, one per slot)'),
+  list('ld_att', 8, 56, 360, 260, 13),
+  label('ld_l_mag', 8, 324, 360, 'Magazine'),
+  list('ld_mag', 8, 344, 360, 110, 13),
+  label('ld_l_ammo', 8, 462, 360, 'Ammo (loaded into the magazine, or into the gun)'),
+  list('ld_ammo', 8, 482, 360, 110, 13),
+  button('ld_clear', 8, 600, 360, 30, 'Clear all'),
+]));
 write('drpa_info.layout', content('in_root', [
   text('in_name', 8, 4, 400, 26, 'No player selected', { bold: true, size: 16 }),
   text('in_ids', 8, 30, 400, 20, '', { color: MUTED, size: 12 }),
