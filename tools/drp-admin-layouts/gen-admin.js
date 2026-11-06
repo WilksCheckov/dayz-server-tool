@@ -548,9 +548,10 @@ write('drpa_self.layout', content('sf_root', [
   button('es_base', 141, 514, 127, 30, 'Base parts & tents', { size: 13 }),
   button('es_items', 8, 550, 127, 30, 'Loose items', { size: 13 }),
   button('es_facing', 141, 550, 127, 30, 'Facing lines', { size: 13 }),
-  text('es_range_lbl', 8, 588, 110, 24, 'Range', { size: 13 }),
-  bar('es_range', 122, 592, 146, 18),
-  multiText('sf_active', 8, 622, 260, 60, '', 13),
+  button('es_skeleton', 8, 586, 260, 30, 'Skeleton', { size: 13 }),
+  text('es_range_lbl', 8, 624, 110, 24, 'Range', { size: 13 }),
+  bar('es_range', 122, 628, 146, 18),
+  multiText('sf_active', 8, 658, 260, 60, '', 13),
 ]));
 
 // ------------------------------------------------------------------ admin notices: one box, bottom right, never takes the mouse
