@@ -123,11 +123,12 @@ write('drpa_loadout.layout', content('ld_root', [
   label('ld_l_filter', 8, 38, 60, 'Filter'),
   edit('ld_filter', 72, 36, 296, 26),
   label('ld_l_att', 8, 68, 360, 'Attachments: click to put on or take off (one per slot)'),
-  list('ld_att', 8, 88, 360, 220, 13),
+  // lines = the rows shown at once, which sets how far a list scrolls: never more than fit at the window's smallest
+  list('ld_att', 8, 88, 360, 220, 8),
   label('ld_l_mag', 8, 312, 360, 'Magazine'),
-  list('ld_mag', 8, 332, 360, 80, 13),
+  list('ld_mag', 8, 332, 360, 80, 3),
   label('ld_l_ammo', 8, 416, 360, 'Ammo (into the magazine, or into the gun)'),
-  list('ld_ammo', 8, 436, 360, 80, 13),
+  list('ld_ammo', 8, 436, 360, 80, 3),
   // spawn this weapon with all of it (count, condition and Full % from the Item spawner)
   button('ld_look', 8, 524, 177, 30, 'Spawn where I look', { color: BTN_ACCENT, size: 13 }),
   button('ld_feet', 191, 524, 177, 30, 'Spawn at my feet', { size: 13 }),
