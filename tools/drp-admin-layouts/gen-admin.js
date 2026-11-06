@@ -120,13 +120,22 @@ write('drpa_spawner.layout', content('sp_root', [
 // the weapon loadout window: opens next to the Item spawner when a weapon is picked (placed by script)
 write('drpa_loadout.layout', content('ld_root', [
   text('ld_head', 8, 8, 360, 24, 'Pick a weapon in the Item spawner', { bold: true, size: 15 }),
-  label('ld_l_att', 8, 36, 360, 'Attachments (click to put on or take off, one per slot)'),
-  list('ld_att', 8, 56, 360, 260, 13),
-  label('ld_l_mag', 8, 324, 360, 'Magazine'),
-  list('ld_mag', 8, 344, 360, 110, 13),
-  label('ld_l_ammo', 8, 462, 360, 'Ammo (loaded into the magazine, or into the gun)'),
-  list('ld_ammo', 8, 482, 360, 110, 13),
-  button('ld_clear', 8, 600, 360, 30, 'Clear all'),
+  label('ld_l_filter', 8, 38, 60, 'Filter'),
+  edit('ld_filter', 72, 36, 296, 26),
+  label('ld_l_att', 8, 68, 360, 'Attachments: click to put on or take off (one per slot)'),
+  list('ld_att', 8, 88, 360, 220, 13),
+  label('ld_l_mag', 8, 312, 360, 'Magazine'),
+  list('ld_mag', 8, 332, 360, 80, 13),
+  label('ld_l_ammo', 8, 416, 360, 'Ammo (into the magazine, or into the gun)'),
+  list('ld_ammo', 8, 436, 360, 80, 13),
+  // spawn this weapon with all of it (count, condition and Full % from the Item spawner)
+  button('ld_look', 8, 524, 177, 30, 'Spawn where I look', { color: BTN_ACCENT, size: 13 }),
+  button('ld_feet', 191, 524, 177, 30, 'Spawn at my feet', { size: 13 }),
+  button('ld_self', 8, 560, 177, 30, 'Into my inventory', { size: 13 }),
+  button('ld_target', 191, 560, 177, 30, 'Into their inventory', { size: 13 }),
+  button('ld_into', 8, 596, 360, 30, 'Into what I look at', { size: 13 }),
+  button('ld_clear', 8, 632, 360, 30, 'Clear all'),
+  text('ld_status', 8, 666, 360, 20, '', { color: MUTED, size: 12 }),
 ]));
 write('drpa_info.layout', content('in_root', [
   text('in_name', 8, 4, 400, 26, 'No player selected', { bold: true, size: 16 }),
