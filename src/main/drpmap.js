@@ -20,7 +20,12 @@ const HEAT_KIND = { 0: 'travel', 1: 'hit', 2: 'build', 3: 'login', 4: 'login' };
 const dir = () => path.join(settings.paths().profilesDir, 'DayZAdminTools', 'map');
 const now = () => Math.floor(Date.now() / 1000);
 
+// The active mission's map (chernarusplus, drp_acadia, ...): every file carries it, and the server mod drops a file
+// whose map is not the one it runs, so one map's spawns and deaths never show on another.
+function worldKey() { try { return require('./mission').mapKey().key || ''; } catch { return ''; } }
+
 function writeIfChanged(f, obj) {
+  obj = { world: worldKey(), ...obj };
   // "now" changes every write: compare without it
   const body = JSON.stringify({ ...obj, now: 0 });
   let cur = null; try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); cur = JSON.stringify({ ...j, now: 0 }); } catch { /* new */ }
@@ -30,11 +35,13 @@ function writeIfChanged(f, obj) {
 
 // ---------- timed layers ----------
 function deathsSince(since) {
+  const world = worldKey();
   let dl = null; try { dl = require('./deathlog'); } catch { return []; }
   const out = [];
   for (const s of dl.list({ since, limit: MAX_DEATHS * 2 })) {
     if (!s.hasPos) continue;
     const d = dl.get(s.id); if (!d || !d.deathPos) continue;
+    if (d.map && d.map !== world) continue;
     const killer = d.killer ? ` by ${d.killer.name}` : '';
     out.push({ id: d.id, x: Math.round(d.deathPos[0]), z: Math.round(d.deathPos[1]), cause: d.cause || 'unknown', text: `${d.name}: ${d.causeText || d.cause}${killer && !String(d.causeText || '').includes(d.killer.name) ? killer : ''}${d.weapon ? ' (' + d.weapon + ')' : ''}`.slice(0, 120), ago: Math.max(0, Math.round((Date.now() - d.ts) / 1000)) });
     if (out.length >= MAX_DEATHS) break;

@@ -12,6 +12,8 @@ const settings = require('./settings');
 
 let db = null, saveTimer = null, emitRef = () => {};
 const file = () => path.join(app.getPath('userData'), 'deathlog.json');
+// the active mission's map (chernarusplus, drp_acadia, ...), stored on each death so another map's deaths stay off its map
+function currentMapKey() { try { return require('./mission').mapKey().key || null; } catch { return null; } }
 function load() {
   if (db) return db;
   db = jsonstore.readOr(file(), null);
@@ -101,7 +103,7 @@ function record(ev) {
   }
   const lastHit = hits.length ? hits[hits.length - 1] : null;
   rec = {
-    id: d.nextId++, ts, name: ev.name, key, pos: ev.pos || null,
+    id: d.nextId++, ts, name: ev.name, key, pos: ev.pos || null, map: currentMapKey(),
     cause, causeText: text,
     killer: a && a.attackerName ? { name: a.attackerName, id: a.attackerId || null } : null,
     weapon: (a && a.weapon) || (lastHit && lastHit.weapon) || null,

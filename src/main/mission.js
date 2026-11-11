@@ -92,8 +92,8 @@ function saveGameplay(changes) {
 }
 
 // World sizes in metres, keyed by the map name at the end of the mission template (dayzOffline.<map>).
-const WORLDS = { chernarusplus: 15360, enoch: 12800, sakhal: 10240, namalsk: 12800, deerisle: 16384, esseker: 12800, takistanplus: 12800, banov: 10240, chiemsee: 10240, iztek: 12800, melkart: 15360, valning: 10240 };
-const MAP_LABELS = { chernarusplus: 'Chernarus', enoch: 'Livonia', sakhal: 'Sakhal', namalsk: 'Namalsk', deerisle: 'Deer Isle', esseker: 'Esseker', takistanplus: 'Takistan', banov: 'Banov', chiemsee: 'Chiemsee', iztek: 'Iztek', melkart: 'Melkart', valning: 'Valning' };
+const WORLDS = { chernarusplus: 15360, enoch: 12800, sakhal: 10240, namalsk: 12800, deerisle: 16384, esseker: 12800, takistanplus: 12800, banov: 10240, chiemsee: 10240, iztek: 12800, melkart: 15360, valning: 10240, drp_acadia: 31744 };
+const MAP_LABELS = { chernarusplus: 'Chernarus', enoch: 'Livonia', sakhal: 'Sakhal', namalsk: 'Namalsk', deerisle: 'Deer Isle', esseker: 'Esseker', takistanplus: 'Takistan', banov: 'Banov', chiemsee: 'Chiemsee', iztek: 'Iztek', melkart: 'Melkart', valning: 'Valning', drp_acadia: 'Acadia' };
 // Background instances share the main instance's maps (sharedMapsDir), so tiles are built once per PC.
 // Maps that ship with the app (resources\\maps in an install, build-maps when run from source): Chernarus works out of
 // the box on a server with no DayZ client.
@@ -160,4 +160,4 @@ function setMapImage(src) {
 }
 
 function init(emit) { emitRef = emit; }
-module.exports = { exportMapImage, init, list, switchMission, wipe, gameplay, saveGameplay, mapInfo, setMapImage, buildMapImage };
+module.exports = { exportMapImage, init, list, switchMission, wipe, gameplay, saveGameplay, mapInfo, setMapImage, buildMapImage, mapKey };

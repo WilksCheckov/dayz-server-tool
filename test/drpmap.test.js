@@ -5,6 +5,7 @@
 const fs = require('fs'); const path = require('path');
 const t = require('./harness').setup({ name: 'drpmap', stubs: {
   './mission@heat': { mapInfo: () => ({ map: 'chernarusplus', size: 15360 }) },
+  './mission@drpmap': { mapKey: () => ({ name: 'dayzOffline.chernarusplus', key: 'chernarusplus' }) },
   './lootmap@drpmap': {
     items: () => [{ name: 'AKM', nominal: 20, min: 10 }, { name: 'Mosin9130', nominal: 30, min: 15 }],
     spawns: (n) => { if (n !== 'AKM') throw new Error('Unknown item ' + n); return { buildings: 2, spots: [{ x: 100.4, z: 200.6, points: 1 }, { x: 300, z: 400, points: 5 }] }; },
@@ -51,6 +52,7 @@ t.ok('kits for the game: one line per item', kits.kits.length === 1 && kits.kits
 const st = JSON.parse(fs.readFileSync(path.join(dir, 'static.json'), 'utf8'));
 t.ok('static: vehicle spawns with their types', st.vspawns.length === 1 && st.vspawns[0].x === 5000 && st.vspawns[0].text === 'CivilianSedan');
 t.ok('static: open tickets with a position only', st.tickets.length === 1 && st.tickets[0].ticket === '0007' && st.tickets[0].x === 1210 && /#0007 Bob: Lost gear/.test(st.tickets[0].text));
+t.ok('every file names the map it was written for (the mod drops files for other maps)', st.world === 'chernarusplus');
 t.ok('nothing changed, nothing rewritten', map.ingest({ force: true }) === 0);
 
 // loot search: the game writes the item, the app answers at once (fuzzy name allowed)
