@@ -181,9 +181,9 @@ function online(key) {
 }
 function requireBridge() {
   if (!require('./server').status().running) throw new Error('The server is not running');
-  if (!bridgeStatus().installed) throw new Error('The bridge script is not installed in the mission (Death log page → Install)');
+  if (!bridgeStatus().installed) throw new Error('The DRP_Admin server mod (the bridge) is not installed (Death log page → Install, then restart the server)');
 }
-// Queue one command for the bridge script and wait for its answer (it polls every three seconds).
+// Queue one command for the bridge and wait for its answer (it looks for commands every 1.5 s).
 async function sendCommand(cmd, { by = 'app', timeoutMs = 25000, onLate = null } = {}) {
   requireBridge();
   // A teleport is not a speed hack: the movement watch gives the moved player a moment.
@@ -289,25 +289,15 @@ function get(id) { const r = load().deaths.find(x => x.id === Number(id)); retur
 function forPlayer(key, limit = 20) { return load().deaths.filter(r => r.key === key || r.name === key).slice(-limit).reverse().map(summary); }
 function stats() { const d = load(); const causes = {}; for (const r of d.deaths) causes[r.cause] = (causes[r.cause] || 0) + 1; return { deaths: d.deaths.length, causes, snapshots: Object.values(d.gear).filter(Array.isArray).reduce((n, l) => n + l.length, 0), players: Object.keys(d.gear).filter(k => !k.startsWith('steam:')).length }; }
 
-// ---------- bridge script in the mission's init.c ----------
-const BRIDGE_VERSION = 10;
-const MARK_BEGIN = '// >>> DayZ Admin Tools bridge v' + BRIDGE_VERSION + ' (managed by the tool: do not edit between the markers)';
-const MARK_END = '// <<< DayZ Admin Tools bridge';
-const HOOK = 'DZAT_Bridge.Tick(timeslice); // DayZ Admin Tools hook';
-const BRIDGE_SCRIPT = MARK_BEGIN + '\n' + fs.readFileSync(path.join(__dirname, 'bridge.c'), 'utf8').replace(/\r\n/g, '\n').replace(/\s*$/, '') + '\n' + MARK_END + '\n';
+// ---------- the bridge: the DRP_Admin server mod (drpadmin.js builds bridge.c into @DayZAdminTools) ----------
+// Versions before 0.1.82 wrote the bridge into the mission's init.c; that copy is stripped at the next start.
+const BRIDGE_VERSION = 11;
 function initC() { const md = require('./configs').missionDir(); if (!md) throw new Error('No mission found: set the mission template in serverDZ.cfg first'); return path.join(md, 'init.c'); }
-// the DRP_Admin server mod carries the same bridge (drpadmin.js); while it is on, init.c must not have it as well
-// (turned off while the server runs, the PBO stays loaded until the next start removes it, so it still counts)
-function modBridge() { try { const st = require('./drpadmin').status(); return st.enabled || st.installed ? st : null; } catch { return null; } }
 function bridgeStatus() {
-  const mod = modBridge();
-  if (mod) return { installed: mod.installed, version: BRIDGE_VERSION, current: BRIDGE_VERSION, upToDate: mod.upToDate, via: 'mod', file: mod.dir, error: mod.error || null, gearLogBytes: 0, hasCustomMission: true };
-  let f; try { f = initC(); } catch (e) { return { installed: false, file: null, error: e.message }; }
-  let text = ''; try { text = fs.readFileSync(f, 'utf8'); } catch { return { installed: false, file: f, error: 'init.c not found' }; }
-  const m = text.match(/\/\/ >>> DayZ Admin Tools bridge v(\d+)/);
-  const hooked = text.includes('DZAT_Bridge.Tick(');
-  const gearLog = path.join(bridgeDir(), 'gear.log'); let snapshots = 0; try { snapshots = fs.statSync(gearLog).size; } catch { /* none */ }
-  return { installed: !!m && hooked, version: m ? Number(m[1]) : null, current: BRIDGE_VERSION, upToDate: !!m && Number(m[1]) === BRIDGE_VERSION && hooked, file: f, gearLogBytes: snapshots, hasCustomMission: /class\s+CustomMission\s*:\s*MissionServer/.test(text) };
+  let mod; try { mod = require('./drpadmin').status(); } catch (e) { return { installed: false, enabled: false, via: 'mod', version: BRIDGE_VERSION, current: BRIDGE_VERSION, upToDate: false, file: null, error: e.message, gearLogBytes: 0, hasCustomMission: true }; }
+  let gear = 0; try { gear = fs.statSync(path.join(bridgeDir(), 'gear.log')).size; } catch { /* none */ }
+  let legacy = false; try { const f = initC(); legacy = fs.existsSync(f) && /\/\/ >>> DayZ Admin Tools bridge v\d+|DZAT_Bridge\.Tick\(/.test(fs.readFileSync(f, 'utf8')); } catch { /* no mission */ }
+  return { installed: mod.installed, enabled: mod.enabled, version: BRIDGE_VERSION, current: BRIDGE_VERSION, upToDate: mod.upToDate, via: 'mod', file: mod.dir, error: mod.error || null, gearLogBytes: gear, hasCustomMission: true, legacyInitC: legacy };
 }
 function stripBridge(text) {
   text = text.replace(/[ \t]*\/\/ >>> DayZ Admin Tools bridge v\d+[^\n]*\n[\s\S]*?\/\/ <<< DayZ Admin Tools bridge[^\n]*\n?/g, '');
@@ -315,58 +305,48 @@ function stripBridge(text) {
   text = text.replace(/\n[^\n]*DZAT_Bridge\.Tick\([^\n]*/g, '');
   return text;
 }
-function installBridge() {
-  if (modBridge()) throw new Error('The DRP_Admin server mod is on and runs the bridge itself; turn it off on the Death log page to use the init.c script instead');
-  const f = initC();
-  if (!fs.existsSync(f)) throw new Error('init.c not found in the active mission');
-  const orig = fs.readFileSync(f, 'utf8'); const crlf = orig.includes('\r\n');
-  let text = stripBridge(orig.replace(/\r\n/g, '\n'));
-  const cm = text.match(/class\s+CustomMission\s*:\s*MissionServer\s*\{/);
-  if (!cm) throw new Error('init.c has no "class CustomMission: MissionServer" to hook into. Add one (the vanilla init.c has it) or add the DZAT_Bridge.Tick call to your mission class yourself.');
-  // the bridge class goes right before the mission class
-  let size = 15360; try { size = require('./mission').mapInfo().size || 15360; } catch { /* unknown map: assume Chernarus */ }
-  text = text.slice(0, cm.index) + BRIDGE_SCRIPT.replace('__DZAT_WORLD__', String(size)) + text.slice(cm.index);
-  const cm2 = text.match(/class\s+CustomMission\s*:\s*MissionServer\s*\{/);
-  const classStart = cm2.index + cm2[0].length;
-  // existing OnUpdate override inside CustomMission? then add one line to it, else add the method
-  const classEnd = findClassEnd(text, classStart);
-  const body = text.slice(classStart, classEnd);
-  const ou = body.match(/override\s+void\s+OnUpdate\s*\(\s*float\s+(\w+)\s*\)\s*\{/);
-  if (ou) {
-    const at = classStart + ou.index + ou[0].length;
-    text = text.slice(0, at) + '\n\t\tDZAT_Bridge.Tick(' + ou[1] + '); // DayZ Admin Tools hook' + text.slice(at);
-  } else {
-    text = text.slice(0, classStart) + '\n\t// DZAT-HOOK-BEGIN (managed by DayZ Admin Tools)\n\toverride void OnUpdate(float timeslice)\n\t{\n\t\tsuper.OnUpdate(timeslice);\n\t\t' + HOOK + '\n\t}\n\t// DZAT-HOOK-END' + text.slice(classStart);
-  }
+// take an old init.c bridge out (true when there was one)
+function stripInitC() {
+  let f; try { f = initC(); } catch { return false; }
+  if (!fs.existsSync(f)) return false;
+  const orig = fs.readFileSync(f, 'utf8');
+  if (!/\/\/ >>> DayZ Admin Tools bridge v\d+|DZAT_Bridge\.Tick\(/.test(orig)) return false;
+  const crlf = orig.includes('\r\n');
+  const text = stripBridge(orig.replace(/\r\n/g, '\n'));
   try { fs.copyFileSync(f, f + '.bak'); } catch { /* ignore */ }
   fs.writeFileSync(f, crlf ? text.replace(/\n/g, '\r\n') : text);
-  emitRef('console', { source: 'deathlog', line: `Bridge script v${BRIDGE_VERSION} written into ${f}. It takes effect at the next server start.` });
+  return true;
+}
+// Install = turn the DRP_Admin server mod on (the PBO is written now, or at the next start while the server runs).
+function installBridge() {
+  stripInitC();
+  const st = require('./drpadmin').setEnabled(true);
+  emitRef('console', { source: 'deathlog', line: st.pendingRestart ? 'The DRP_Admin server mod (the bridge) is on; it loads at the next server start.' : `The DRP_Admin server mod (the bridge, v${BRIDGE_VERSION}) is written to ${st.dir}. It loads at the next server start.` });
   return bridgeStatus();
 }
-function findClassEnd(text, from) { let depth = 1; for (let i = from; i < text.length; i++) { if (text[i] === '{') depth++; else if (text[i] === '}') { depth--; if (!depth) return i; } } return text.length; }
 function removeBridge() {
-  const f = initC(); if (!fs.existsSync(f)) return bridgeStatus();
-  const orig = fs.readFileSync(f, 'utf8'); const crlf = orig.includes('\r\n');
-  const text = stripBridge(orig.replace(/\r\n/g, '\n'));
-  fs.writeFileSync(f, crlf ? text.replace(/\n/g, '\r\n') : text);
+  stripInitC();
+  require('./drpadmin').setEnabled(false);
   return bridgeStatus();
 }
-// Called before each server start: keep the script installed and current when the feature is on.
+// Called before each server start (after drpadmin.ensure): the mod is the bridge, so it is turned on unless the
+// bridge is switched off; a bridge an older version wrote into init.c is taken out.
 function ensureBridge() {
   const c = settings.load().deathlog || {};
-  if (c.bridge === false) return { action: 'off' };
   try {
-    try { const q = path.join(bridgeDir(), 'commands.txt'); const left = fs.readFileSync(q, 'utf8').split(/\r?\n/).filter(Boolean).length; fs.unlinkSync(q); if (left) emitRef('console', { source: 'deathlog', line: `Dropped ${left} refund / heal / teleport command(s) still queued from before; they would otherwise run now.` }); } catch { /* no queue */ }
-    if (modBridge()) {
-      let f = null; try { f = initC(); } catch { /* no mission: nothing to strip */ }
-      if (f && fs.existsSync(f) && /\/\/ >>> DayZ Admin Tools bridge v\d+|DZAT_Bridge\.Tick\(/.test(fs.readFileSync(f, 'utf8'))) { removeBridge(); emitRef('console', { source: 'deathlog', line: 'The DRP_Admin server mod runs the bridge now, so the init.c copy was removed.' }); return { action: 'moved' }; }
-      return { action: 'mod' };
+    try { const q = path.join(bridgeDir(), 'commands.txt'); const left = fs.readFileSync(q, 'utf8').split(/\r?\n/).filter(Boolean).length; fs.unlinkSync(q); if (left) emitRef('console', { source: 'deathlog', line: `Dropped ${left} refund / admin command(s) the last run never picked up.` }); } catch { /* none */ }
+    if (stripInitC()) emitRef('console', { source: 'deathlog', line: 'The bridge runs as the DRP_Admin server mod now: the old copy was removed from init.c (a .bak was kept).' });
+    if (c.bridge === false) return { action: 'off' };
+    const da = require('./drpadmin');
+    if (!da.status().enabled) {
+      da.setEnabled(true);
+      emitRef('console', { source: 'deathlog', line: 'The bridge (refunds, heals, teleports, live map, gear snapshots) now runs as the DRP_Admin server mod in @DayZAdminTools: turned on.' });
+      return { action: 'installed' };
     }
-    const st = bridgeStatus();
-    if (st.error) { emitRef('console', { source: 'deathlog', line: 'Bridge script not checked: ' + st.error + '. Refunds, heals, teleports and gear snapshots will not work this run.' }); return { action: 'error', error: st.error }; }
-    if (st.upToDate) return { action: 'ok' };
-    installBridge(); return { action: st.installed ? 'updated' : 'installed' };
-  } catch (e) { emitRef('console', { source: 'deathlog', line: 'Bridge script: ' + e.message }); return { action: 'error', error: e.message }; }
+    const st = da.status();
+    if (st.error) { emitRef('console', { source: 'deathlog', line: 'Bridge not checked: ' + st.error + '. Refunds, heals, teleports and gear snapshots will not work this run.' }); return { action: 'error', error: st.error }; }
+    return { action: 'mod' };
+  } catch (e) { emitRef('console', { source: 'deathlog', line: 'Bridge: ' + e.message }); return { action: 'error', error: e.message }; }
 }
 // Trim the bridge log files while the server is down so they do not grow forever.
 function housekeeping() {

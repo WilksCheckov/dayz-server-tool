@@ -73,3 +73,17 @@ seconds for the life of the server, only to find vehicles and base flags. The la
   stop path needs a logged reason.
 - The remembered Steam password could not be decrypted on this machine (safeStorage), so the app asked for the
   Steam login again.
+
+## Done since (bridge v11, DRP_Admin server mod only)
+
+- The bridge lives only in the DRP_Admin server PBO (`@DayZAdminTools`, `-serverMod`); the init.c form is gone and an
+  old copy is stripped at the next start. The death log turns the mod on by itself unless the bridge switch is off.
+- No world sweep: every `Transport` and `TerritoryFlag` registers with the bridge in `EEInit` (storage load, CE,
+  admin spawns). Items 1 and 8 of the list above are closed.
+- No periodic gear walks: the snapshot is written in `PlayerBase.EEKilled` (the corpse snapshot a refund uses) and
+  when a living player disconnects. Items 4 and 5 are closed.
+- Cadence: the app stamps `watch.txt` every 1.5 s while a live map is open (app or portal); the bridge writes
+  positions every 1.5 s and vehicles every 3 s only while that stamp is fresh (20 s), else both once a minute.
+  Commands are still picked up within 1.5 s. Steady state with nobody watching: two file checks per 1.5 s, two small
+  writes per minute. Health and the movement watch read without waking the fast cadence.
+- Still open: 2 (DRP_AI), 3 (launch flags: the user's own setting), 6 (DRP_Admin scripts), 7 (the app's own polling).

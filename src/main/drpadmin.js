@@ -1,9 +1,9 @@
 'use strict';
-// DRP_Admin server mod: the in-game companion of the tool. Built by the tool into @DayZAdminTools (loaded with
-// -serverMod) from src/main/drpadmin plus bridge.c, so the admin actions are the bridge's
-// own code and the command channel (commands.txt / results.log / players.txt ...) is unchanged. While it is on, the
-// bridge is not written into init.c (both would run every command). It adds hooks a mission script cannot have and
-// writes them to events.jsonl: connects, disconnects, hits and kills on players, base building, placing, vehicles.
+// DRP_Admin server mod: the in-game companion of the tool and the only home of the bridge. Built by the tool into
+// @DayZAdminTools (loaded with -serverMod) from src/main/drpadmin plus bridge.c, so the admin actions are the bridge's
+// own code and the command channel (commands.txt / results.log / players.txt ...) is unchanged. It adds hooks a
+// mission script cannot have: vehicles and flags register themselves, deaths write the gear snapshot, and events.jsonl
+// gets connects, disconnects, hits and kills on players, base building, placing, vehicles.
 const fs = require('fs');
 const jsonstore = require('./jsonstore');
 const path = require('path');
@@ -17,7 +17,7 @@ const PBO = 'drp_admin_server.pbo';
 const PREFIX = 'DRP_Admin_Server';
 const MAX_EVENTS = 3000;
 // bump when the event format or the hooks change in a way the tool must know about
-const MOD_VERSION = 1;
+const MOD_VERSION = 2;
 // The version of the files the app shares with the DRP_Admin client mod (events, admins.json, requests, tickets, map
 // layers). The mod reports its own at start ("mod_start" event, DRPA_PROTOCOL); a different one gets a warning.
 const MOD_PROTOCOL = 1;
@@ -34,19 +34,18 @@ function eventsFile() { return path.join(settings.paths().profilesDir, 'DayZAdmi
 
 // ---------- build ----------
 const read = f => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
-// bridge.c as the mod's class: renamed so it can never clash with an init.c copy, world size read at mission start
+// bridge.c as the mod's class: renamed so it can never clash with a leftover init.c copy, with the mod version in it
 function bridgeSource() {
   const src = read(path.join(__dirname, 'bridge.c'));
-  const out = src.replace(/\bclass DZAT_Bridge\b/, 'class DRPA_Bridge').replace(/\bDZAT_Bridge\./g, 'DRPA_Bridge.')
-    .replace(/static const float WORLD = __DZAT_WORLD__;/, `static float WORLD = 15360;\n\tstatic const int VERSION = ${MOD_VERSION};`);
-  if (!/class DRPA_Bridge/.test(out) || /__DZAT_WORLD__/.test(out)) throw new Error('bridge.c no longer has the shape the DRP_Admin build expects');
+  const out = src.replace(/\bclass DZAT_Bridge\s*\n\{/, `class DRPA_Bridge\n{\n\tstatic const int VERSION = ${MOD_VERSION};`).replace(/\bDZAT_Bridge\./g, 'DRPA_Bridge.');
+  if (!/class DRPA_Bridge/.test(out) || /DZAT_Bridge/.test(out) || !/static const int VERSION = /.test(out)) throw new Error('bridge.c no longer has the shape the DRP_Admin build expects');
   return out;
 }
 function sources() {
   return [
     { name: 'config.cpp', text: read(path.join(srcDir(), 'config.cpp')) },
+    { name: 'scripts\\4_World\\drpa_bridge.c', text: bridgeSource() },
     { name: 'scripts\\4_World\\drpa_events.c', text: read(path.join(srcDir(), '4_World', 'drpa_events.c')) },
-    { name: 'scripts\\5_Mission\\drpa_bridge.c', text: bridgeSource() },
     { name: 'scripts\\5_Mission\\drpa_mission.c', text: read(path.join(srcDir(), '5_Mission', 'drpa_mission.c')) }
   ];
 }

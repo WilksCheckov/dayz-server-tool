@@ -1,4 +1,5 @@
-// DRP_Admin server hooks: one JSON object per line in $profile:DayZAdminTools/events.jsonl for the Admin Tool.
+// DRP_Admin server hooks: one JSON object per line in $profile:DayZAdminTools/events.jsonl for the Admin Tool, and the
+// entity hooks the bridge (drpa_bridge.c) lives on: deaths, vehicles and flags being created.
 // Every line has "t" (server local time) and "ev"; players are {"id","steam","name","pos"}, other entities {"cls","pos"}.
 class DRPA_Events
 {
@@ -132,7 +133,12 @@ modded class PlayerBase
 	}
 	override void EEKilled(Object killer)
 	{
-		if (GetGame().IsServer() && GetIdentity()) DRPA_Events.Killed(this, killer);
+		if (GetGame().IsServer() && GetIdentity())
+		{
+			DRPA_Events.Killed(this, killer);
+			// the bridge remembers the body and writes the gear on it (the snapshot a refund is built from)
+			DRPA_Bridge.OnDeath(this);
+		}
 		super.EEKilled(killer);
 	}
 }
@@ -188,5 +194,25 @@ modded class ActionGetOutTransport
 		if (hcv) veh = hcv.GetTransport();
 		DRPA_Events.Vehicle("vehicle_out", action_data.m_Player, veh);
 		super.OnStartServer(action_data);
+	}
+}
+
+// every vehicle (cars, trucks, boats) and every base flag registers with the bridge when the engine creates it:
+// at storage load, from the central economy, or spawned by an admin. No world sweep is needed to find them.
+modded class Transport
+{
+	override void EEInit()
+	{
+		super.EEInit();
+		if (GetGame().IsServer()) DRPA_Bridge.Track(this);
+	}
+}
+
+modded class TerritoryFlag
+{
+	override void EEInit()
+	{
+		super.EEInit();
+		if (GetGame().IsServer()) DRPA_Bridge.Track(this);
 	}
 }

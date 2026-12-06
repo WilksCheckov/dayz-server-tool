@@ -12,11 +12,11 @@ const q = path.join(dir, 'commands.txt'), res = path.join(dir, 'results.log');
 const write = (name, lines) => fs.writeFileSync(path.join(dir, name), ['#begin|2026-10-25 12:00:00', ...lines, '#end'].join('\r\n') + '\r\n');
 function game(answer = 'done|1|0') { const tm = setInterval(() => { if (!fs.existsSync(q)) return; const line = fs.readFileSync(q, 'utf8').trim(); if (!line) return; fs.unlinkSync(q); const f = line.split('|'); game.last = f; fs.appendFileSync(res, `${f[0]}|${answer}\r\n`); clearInterval(tm); }, 100); }
 (async () => {
-  const initc = fs.readFileSync(path.join(require('path').dirname(dl.bridgeStatus().file), 'init.c'), 'utf8');
-  t.ok('bridge installed with the world size filled in', /bridge v\d+/.test(initc) && /static const float WORLD = 15360;/.test(initc) && !initc.includes('__DZAT_WORLD__') && /RunVehicle/.test(initc));
+  const bst = dl.bridgeStatus();
+  t.ok('bridge installed as the DRP_Admin server mod, with the vehicle commands', bst.installed && bst.via === 'mod' && /RunVehicle/.test(fs.readFileSync(path.join(t.SRC, 'bridge.c'), 'utf8')), JSON.stringify(bst));
   fs.writeFileSync(path.join(dir, 'players.txt'), ['#begin|2026-10-25 12:00:00|42', 'P1|7656P1|Bob|1000|10|2000|90|1|5000|true|-|false', '#end'].join('\r\n') + '\r\n');
   t.ok('server FPS read from the players.txt header (bridge v8)', live.players().fps === 42, JSON.stringify(live.players()));
-  let W = live.world(); t.ok('no vehicles file: says the bridge is needed', !W.available && /bridge script v5/.test(W.reason), W.reason);
+  let W = live.world(); t.ok('no vehicles file: says the bridge is needed', !W.available && /DRP_Admin server mod/.test(W.reason), W.reason);
   write('vehicles.txt', ['1-2-3-4|OffroadHatchback|4500.5|200|10200.25|45|0.8|0.5|true|Bob|2|false', 't1|CivilianSedan|100|5|200|0|0.1|-|false|-|0|true']);
   write('flags.txt', ['7000|120|7500|0.75']);
   W = live.world();

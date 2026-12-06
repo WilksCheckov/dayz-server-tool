@@ -1,11 +1,18 @@
+// The DayZ Admin Tools bridge, built into the DRP_Admin server PBO (@DayZAdminTools). Runs from MissionServer.OnUpdate
+// (drpa_mission.c) and is fed by hooks in drpa_events.c (deaths, vehicles and flags being created). Steady state with
+// nobody looking at the map: one small file check every 1.5 s (commands.txt, watch.txt) and one write a minute.
 class DZAT_Bridge
 {
-	static float s_PosAcc = 0;
+	static float s_CmdAcc = 0;
+	static float s_WriteAcc = 0;
+	static float s_WorldAcc = 0;
 	static bool s_DirReady = false;
-	// players an admin made invulnerable (by identity id); re-applied every tick so it survives a reconnect
+	// the app writes watch.txt (its local time) every 1.5 s while someone has the live map open; while that stamp is
+	// fresh positions are written every 1.5 s and vehicles every 3 s, otherwise both once a minute
+	static bool s_Watch = false;
+	// players an admin made invulnerable (by identity id); re-applied every 1.5 s so it survives a reconnect or respawn
 	static ref map<string, int> s_God = new map<string, int>();
-		static ref map<string, int> s_Dead = new map<string, int>();
-	// players an admin froze or hid (by identity id), re-applied every tick so it survives a reconnect
+	// players an admin froze or hid (by identity id), re-applied the same way
 	static ref map<string, int> s_Frozen = new map<string, int>();
 	static ref map<string, int> s_Invisible = new map<string, int>();
 	// respawns: the body is removed a moment after the kill (by identity id → tick time of the kill)
@@ -13,32 +20,17 @@ class DZAT_Bridge
 	// the body of each player who died this session (by identity id), so a refund can remove it with its gear
 	static ref map<string, PlayerBase> s_Corpses = new map<string, PlayerBase>();
 	static const string DIR = "$profile:DayZAdminTools";
-	// vehicles and flags for the map: found by sweeping the world one cell at a time (16 x 16 cells of 960 m, asked with a
-	// 720 m radius so the discs overlap; the first sweep takes 6.4 min) plus whatever a player is driving; a deleted entity
-	// turns null and is dropped. Ids: the engine's persistent id, else t<n>. The old 4 x 4 sweep asked the engine for every
-	// object within 2880 m every 6 s for ever, which kept it instantiating map objects over a quarter of the map.
-	static const float WORLD = __DZAT_WORLD__;
+	// vehicles and flags for the map: every Transport and TerritoryFlag registers itself when the engine creates it
+	// (EEInit hooks in drpa_events.c: storage load at start, CE spawns, admin spawns) and whatever a player drives is
+	// added as a fallback; a deleted entity turns null and is dropped. Ids: the engine's persistent id, else t<n>.
+	// Nothing sweeps the world any more: the old GetObjectsAtPosition sweep kept the engine instantiating map objects.
 	static ref array<EntityAI> s_Vehicles = new array<EntityAI>();
 	static ref array<string> s_VehIds = new array<string>();
 	static ref array<EntityAI> s_Flags = new array<EntityAI>();
-	static int s_Cell = 0;
 	static int s_VehSeq = 0;
-	// the first sweep runs one cell per tick; after it one cell every 6 s on the vehicles/flags phase (a full sweep every
-	// 25.6 min), since vehicles are also picked up from whoever drives them and new ones are rare
-	static bool s_Swept = false;
-	static float s_ScanAcc = 0;
 	// server frame rate: frames counted between two players.txt writes
 	static int s_Frames = 0;
 	static int s_Fps = 0;
-	// the 3 s work alternates between two phases so vehicles/flags and gear snapshots never land in one frame
-	static int s_Phase = 0;
-	// one gear signature per player: the snapshot JSON is only built when the inventory changed, and (unless the player
-	// died) at most once a minute per player, since a running battery or a radio changes the signature every round
-	static ref map<string, int> s_Sig = new map<string, int>();
-	static ref map<string, float> s_SnapAt = new map<string, float>();
-	// alive players are walked in two halves on alternate snapshot phases (each player every 6 s); dead ones at once
-	static int s_SnapRound = 0;
-	static int s_PruneAcc = 0;
 	// admin commands wait here and run one per tick, so a burst of commands never stalls one frame
 	static ref array<string> s_Pending = new array<string>();
 
@@ -79,7 +71,7 @@ class DZAT_Bridge
 		s.Replace("|", "/");
 		return s;
 	}
-	// Live positions for the map: rewritten every 1.5 s, one line per player, framed by #begin / #end
+	// Live positions for the map: rewritten every 1.5 s while watched, else once a minute; one line per player, framed by #begin / #end
 	// header #begin|stamp|server fps; id|steam|name|x|y|z|heading|health01|blood|alive|vehicle|god|frozen|invisible
 	static void WritePlayers(array<Man> players)
 	{
@@ -96,6 +88,7 @@ class DZAT_Bridge
 			bool frozen = s_Frozen.Contains(pid);
 			if (frozen && p.GetInputController()) p.GetInputController().OverrideMovementSpeed(true, 0);
 			bool invisible = s_Invisible.Contains(pid);
+			if (invisible) p.SetInvisible(true);
 			vector pos = p.GetPosition();
 			vector ori = p.GetOrientation();
 			string veh = "-";
@@ -135,21 +128,78 @@ class DZAT_Bridge
 		}
 		if (TerritoryFlag.Cast(e) && s_Flags.Find(e) < 0) s_Flags.Insert(e);
 	}
-	static void ScanCell()
+	// Is someone looking at the live map? The app rewrites watch.txt with its local time ("YYYY-MM-DD HH:MM:SS", the
+	// Stamp() format) every 1.5 s while a map is open; a stamp older than 20 s (or from another day) means nobody is.
+	static bool Watching()
 	{
-		float cs = WORLD / 16;
-		int cx = s_Cell % 16;
-		int cz = s_Cell / 16;
-		s_Cell = (s_Cell + 1) % 256;
-		if (s_Cell == 0) s_Swept = true;
-		vector centre = Vector((cx + 0.5) * cs, 0, (cz + 0.5) * cs);
-		array<Object> objs = new array<Object>();
-		array<CargoBase> proxies = new array<CargoBase>();
-		GetGame().GetObjectsAtPosition(centre, cs * 0.75, objs, proxies);
-		for (int i = 0; i < objs.Count(); i++) Track(objs[i]);
+		FileHandle fh = OpenFile(DIR + "/watch.txt", FileMode.READ);
+		if (fh == 0) return false;
+		string ln = "";
+		int got = FGets(fh, ln);
+		CloseFile(fh);
+		if (got < 0) return false;
+		array<string> parts = new array<string>();
+		ln.Split(" ", parts);
+		if (parts.Count() < 2) return false;
+		array<string> hms = new array<string>();
+		parts[1].Split(":", hms);
+		if (hms.Count() < 3) return false;
+		int y, mo, d, h, mi, se;
+		GetYearMonthDay(y, mo, d);
+		GetHourMinuteSecond(h, mi, se);
+		string today = y.ToString() + "-" + Pad(mo) + "-" + Pad(d);
+		if (parts[0] != today) return false;
+		int then = hms[0].ToInt() * 3600 + hms[1].ToInt() * 60 + hms[2].ToInt();
+		int now = h * 3600 + mi * 60 + se;
+		int diff = now - then;
+		if (diff < 0) diff += 86400;
+		return diff <= 20;
+	}
+	// hooks from drpa_events.c / drpa_mission.c
+	// a player died: remember the body for a refund and write the gear they had on them
+	static void OnDeath(PlayerBase p)
+	{
+		if (!p || !p.GetIdentity()) return;
+		string id = p.GetIdentity().GetId();
+		s_Corpses.Set(id, p);
+		Snapshot(p, id, true);
+	}
+	// a player left: one last gear snapshot of a living player (a refund after a crash or a rollback)
+	static void OnDisconnect(PlayerBase p)
+	{
+		if (!p || !p.GetIdentity() || !p.IsAlive()) return;
+		Snapshot(p, p.GetIdentity().GetId(), false);
+	}
+	// a player (re)joined: admin states by identity are put back on the new body
+	static void OnConnect(PlayerBase p)
+	{
+		if (!p || !p.GetIdentity()) return;
+		ApplyState(p, p.GetIdentity().GetId());
+	}
+	static void ApplyState(PlayerBase p, string pid)
+	{
+		if (s_God.Contains(pid)) p.SetAllowDamage(false);
+		if (s_Frozen.Contains(pid) && p.GetInputController()) p.GetInputController().OverrideMovementSpeed(true, 0);
+		if (s_Invisible.Contains(pid)) p.SetInvisible(true);
+	}
+	static bool HasStates()
+	{
+		return s_God.Count() > 0 || s_Frozen.Count() > 0 || s_Invisible.Count() > 0;
+	}
+	static void ApplyStates(array<Man> players)
+	{
+		for (int i = 0; i < players.Count(); i++)
+		{
+			PlayerBase p = PlayerBase.Cast(players[i]);
+			if (p && p.GetIdentity()) ApplyState(p, p.GetIdentity().GetId());
+		}
 	}
 	static void Compact()
 	{
+		// a body that was removed (by the game, a refund or a respawn) is forgotten
+		array<string> gone = new array<string>();
+		for (int c = 0; c < s_Corpses.Count(); c++) if (!s_Corpses.GetElement(c)) gone.Insert(s_Corpses.GetKey(c));
+		for (int g = 0; g < gone.Count(); g++) s_Corpses.Remove(gone[g]);
 		for (int i = s_Vehicles.Count() - 1; i >= 0; i--)
 		{
 			if (!s_Vehicles[i])
@@ -351,38 +401,12 @@ class DZAT_Bridge
 		if (b1 == 0 && b2 == 0 && b3 == 0 && b4 == 0) return "";
 		return b1.ToString() + "-" + b2.ToString() + "-" + b3.ToString() + "-" + b4.ToString();
 	}
-	// One walk of a player's inventory does two jobs: a cheap signature of the gear, and (only when the signature
-	// changed or the player died) the JSON snapshot for gear.log.
+	// The gear a player carries, one JSON line in gear.log, streamed item by item: written when they die (the corpse
+	// snapshot a refund is built from) and when a living player disconnects. Nothing is walked periodically.
 	static void Snapshot(PlayerBase p, string id, bool dead)
 	{
 		array<EntityAI> items = new array<EntityAI>();
 		p.GetInventory().EnumerateInventory(InventoryTraversalType.PREORDER, items);
-		int sig = items.Count();
-		for (int i = 0; i < items.Count(); i++)
-		{
-			EntityAI e = items[i];
-			if (!e || e == p) continue;
-			int b1, b2, b3, b4;
-			e.GetPersistentID(b1, b2, b3, b4);
-			string cls = e.GetType();
-			sig = sig * 31 + cls.Hash();
-			sig = sig * 31 + b1 + b2 + b3 + b4;
-			ItemBase ib = ItemBase.Cast(e);
-			int qv = 0;
-			if (ib && ib.HasQuantity() && ib.GetQuantityMax() > 0)
-			{
-				float qf = ib.GetQuantity() * 4 / ib.GetQuantityMax();
-				qv = qf;
-			}
-			Magazine mag = Magazine.Cast(e);
-			if (mag) qv = qv + mag.GetAmmoCount();
-			sig = sig + qv;
-		}
-		if (!dead && s_Sig.Contains(id) && s_Sig.Get(id) == sig) return;
-		float snow = GetGame().GetTickTime();
-		if (!dead && s_SnapAt.Contains(id) && snow - s_SnapAt.Get(id) < 60) return;
-		s_Sig.Set(id, sig);
-		s_SnapAt.Set(id, snow);
 		FileHandle gf = OpenFile(DIR + "/gear.log", FileMode.APPEND);
 		if (gf == 0) return;
 		string steam = p.GetIdentity().GetPlainId();
@@ -417,26 +441,6 @@ class DZAT_Bridge
 		}
 		FPrintln(gf, "]}");
 		CloseFile(gf);
-	}
-	// every couple of minutes: forget the signature and death state of players who left (the maps grew for ever);
-	// a corpse stays known while its body still exists, so a refund can still remove it
-	static void Prune(array<Man> players)
-	{
-		map<string, int> here = new map<string, int>();
-		for (int i = 0; i < players.Count(); i++)
-		{
-			PlayerBase p = PlayerBase.Cast(players[i]);
-			if (p && p.GetIdentity()) here.Set(p.GetIdentity().GetId(), 1);
-		}
-		array<string> gone = new array<string>();
-		for (int a = 0; a < s_Sig.Count(); a++) if (!here.Contains(s_Sig.GetKey(a))) gone.Insert(s_Sig.GetKey(a));
-		for (int b = 0; b < gone.Count(); b++) { s_Sig.Remove(gone[b]); s_SnapAt.Remove(gone[b]); }
-		gone.Clear();
-		for (int c = 0; c < s_Dead.Count(); c++) if (!here.Contains(s_Dead.GetKey(c))) gone.Insert(s_Dead.GetKey(c));
-		for (int d = 0; d < gone.Count(); d++) s_Dead.Remove(gone[d]);
-		gone.Clear();
-		for (int e = 0; e < s_Corpses.Count(); e++) if (!s_Corpses.GetElement(e)) gone.Insert(s_Corpses.GetKey(e));
-		for (int f = 0; f < gone.Count(); f++) s_Corpses.Remove(gone[f]);
 	}
 	// every sickness gone for good (as the game's ResetPlayer): the stomach emptied (contaminated food or water would
 	// infect again), the agents removed, the disease modifiers off (the always-on ones come back by themselves) and
@@ -915,81 +919,64 @@ class DZAT_Bridge
 	static void Tick(float dt)
 	{
 		if (!GetGame().IsServer()) return;
-		s_PosAcc += dt;
 		s_Frames++;
-		// positions and one admin command every 1.5 s; vehicles/flags and gear snapshots on alternate 1.5 s ticks
-		if (s_PosAcc < 1.5) return;
-		float fpsf = s_Frames / s_PosAcc;
-		s_Fps = fpsf;
-		s_Frames = 0;
-		s_PosAcc = 0;
+		s_CmdAcc += dt;
+		s_WriteAcc += dt;
+		s_WorldAcc += dt;
+		// everything below runs every 1.5 s at most
+		if (s_CmdAcc < 1.5) return;
+		s_CmdAcc = 0;
 		if (!s_DirReady)
 		{
 			MakeDirectory(DIR);
 			s_DirReady = true;
 		}
+		s_Watch = Watching();
+		bool cmds = s_Pending.Count() > 0 || FileExist(DIR + "/commands.txt");
+		bool writeP = s_Watch || s_WriteAcc >= 60;
+		bool writeW = false;
+		if (s_Watch) writeW = s_WorldAcc >= 3;
+		else writeW = s_WorldAcc >= 60;
+		bool states = HasStates() || s_RespawnAt.Count() > 0;
+		// nobody watching, nothing queued, no admin state to hold: the tick costs two file checks
+		if (!cmds && !writeP && !writeW && !states) return;
 		array<Man> players = new array<Man>();
 		GetGame().GetPlayers(players);
-		WritePlayers(players);
-		ProcessCommands(players);
-		RunPending(players);
-		s_ScanAcc += 1.5;
-		s_Phase = (s_Phase + 1) % 2;
-		if (!s_Swept)
+		if (writeP)
 		{
-			s_ScanAcc = 0;
-			ScanCell();
+			float fpsf = s_Frames / s_WriteAcc;
+			s_Fps = fpsf;
+			s_Frames = 0;
+			s_WriteAcc = 0;
+			WritePlayers(players);
 		}
-		if (s_Phase == 0)
+		else if (HasStates())
 		{
-			if (s_Swept && s_ScanAcc >= 6)
-			{
-				s_ScanAcc = 0;
-				ScanCell();
-			}
+			ApplyStates(players);
+		}
+		if (cmds)
+		{
+			ProcessCommands(players);
+			RunPending(players);
+		}
+		if (writeW)
+		{
+			s_WorldAcc = 0;
 			WriteWorld();
-			if (s_RespawnAt.Count() > 0)
-			{
-				array<string> doneIds = new array<string>();
-				float tnow = GetGame().GetTickTime();
-				for (int ri = 0; ri < s_RespawnAt.Count(); ri++)
-				{
-					if (tnow - s_RespawnAt.GetElement(ri) >= 2.0) doneIds.Insert(s_RespawnAt.GetKey(ri));
-				}
-				for (int di = 0; di < doneIds.Count(); di++)
-				{
-					DeleteCorpse(doneIds[di], "-", "-");
-					s_RespawnAt.Remove(doneIds[di]);
-				}
-			}
-			return;
 		}
-		for (int i = 0; i < players.Count(); i++)
+		if (s_RespawnAt.Count() > 0)
 		{
-			PlayerBase p = PlayerBase.Cast(players[i]);
-			if (!p || !p.GetIdentity()) continue;
-			string id = p.GetIdentity().GetId();
-			if (!p.IsAlive())
+			array<string> doneIds = new array<string>();
+			float tnow = GetGame().GetTickTime();
+			for (int ri = 0; ri < s_RespawnAt.Count(); ri++)
 			{
-				if (!s_Dead.Contains(id))
-				{
-					s_Dead.Insert(id, 1);
-					s_Corpses.Set(id, p);
-					Snapshot(p, id, true);
-				}
+				if (tnow - s_RespawnAt.GetElement(ri) >= 2.0) doneIds.Insert(s_RespawnAt.GetKey(ri));
 			}
-			else
+			for (int di = 0; di < doneIds.Count(); di++)
 			{
-				if (s_Dead.Contains(id)) s_Dead.Remove(id);
-				if ((i % 2) == s_SnapRound) Snapshot(p, id, false);
+				DeleteCorpse(doneIds[di], "-", "-");
+				s_RespawnAt.Remove(doneIds[di]);
 			}
-		}
-		s_SnapRound = (s_SnapRound + 1) % 2;
-		s_PruneAcc++;
-		if (s_PruneAcc >= 40)
-		{
-			s_PruneAcc = 0;
-			Prune(players);
 		}
 	}
 }

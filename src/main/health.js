@@ -1,7 +1,7 @@
 'use strict';
 // Server health: CPU %, memory, server FPS and player count, sampled every 5 s while the server runs. The last
 // 10 minutes are kept sample by sample for the live view; minute averages are kept for 24 h and persisted so the
-// Dashboard graphs survive a restart of the tool. FPS and the player count come from the bridge script's players.txt
+// Dashboard graphs survive a restart of the tool. FPS and the player count come from the bridge's players.txt (DRP_Admin server mod)
 // when it runs (bridge v8 counts its own frames); otherwise FPS falls back to the RPT's "Average server FPS" and the
 // player count to RCon.
 const fs = require('fs');
@@ -73,7 +73,7 @@ async function sample() {
     lastCpu = { pid: st.pid, cpuSeconds: stats.cpuSeconds, at: now };
   }
   // the bridge knows the frame rate and who is online right now; the RPT and RCon are the fallbacks
-  let live = null; try { live = require('./live').players(); } catch { live = null; }
+  let live = null; try { live = require('./live').peek(); } catch { live = null; }
   let fps = null, fpsSource = null, players = null;
   if (live && live.available) {
     players = live.players.length;

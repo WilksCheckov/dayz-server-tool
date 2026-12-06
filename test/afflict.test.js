@@ -12,8 +12,8 @@ const q = path.join(dir, 'commands.txt'), res = path.join(dir, 'results.log');
 const write = (name, lines) => fs.writeFileSync(path.join(dir, name), ['#begin|2026-10-25 12:00:00', ...lines, '#end'].join('\r\n') + '\r\n');
 function game(answer = 'done|1|0') { const tm = setInterval(() => { if (!fs.existsSync(q)) return; const line = fs.readFileSync(q, 'utf8').trim(); if (!line) return; fs.unlinkSync(q); const f = line.split('|'); game.last = f; fs.appendFileSync(res, `${f[0]}|${answer}\r\n`); clearInterval(tm); }, 100); }
 (async () => {
-  const initc = fs.readFileSync(dl.bridgeStatus().file, 'utf8');
-  t.ok('bridge v7 installed with afflict, freeze, invisible, strip and respawn', /bridge v\d+/.test(initc) && ['"afflict"', '"freeze"', '"invisible"', '"strip"', '"respawn"'].every(k => initc.includes(k)));
+  const bsrc = fs.readFileSync(path.join(t.SRC, 'bridge.c'), 'utf8');
+  t.ok('bridge installed with afflict, freeze, invisible, strip and respawn', dl.bridgeStatus().installed && ['"afflict"', '"freeze"', '"invisible"', '"strip"', '"respawn"'].every(k => bsrc.includes(k)));
   write('players.txt', ['P1|7656P1|Bob|1000|10|2000|90|1|5000|true|-|false|true|false', 'P2|7656P2|Ann|1100|10|2100|0|1|5000|true|-|true']);
   const L = live.players();
   t.ok('frozen / invisible flags read (and absent on an older bridge line)', L.players[0].frozen === true && L.players[0].invisible === false && L.players[1].frozen === false && L.players[1].god === true, JSON.stringify(L.players));

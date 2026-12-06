@@ -4,7 +4,7 @@
 // action", and fast movement over two samples stays "impossible movement".
 const flags = []; let pos = {}; let at = 0; let ingests = 0;
 const t = require('./harness').setup({ name: 'netwatch', stubs: {
-  './live@netwatch': { players: () => ({ available: true, at, players: Object.entries(pos).map(([id, [x, z]]) => ({ id, steam: 'S' + id, name: 'P' + id, x, y: 0, z, alive: true, vehicle: null, god: false, frozen: false, invisible: false })) }) },
+  './live@netwatch': { peek: () => ({ available: true, at, players: Object.entries(pos).map(([id, [x, z]]) => ({ id, steam: 'S' + id, name: 'P' + id, x, y: 0, z, alive: true, vehicle: null, god: false, frozen: false, invisible: false })) }) },
   './combat@netwatch': { flagExternal: (id, name, reason, detail) => flags.push({ id, reason, detail }) },
   './drpadmin@netwatch': { ingest: () => { ingests++; return 0; } },
 } });
@@ -14,6 +14,7 @@ const T0 = Date.now() - 60000;
 at = T0; pos = { A: [0, 0], B: [0, 0], C: [0, 0], D: [0, 0] }; sampleMovement();
 at = T0 + 4000; pos = { A: [500, 0], B: [500, 0], C: [50, 0], D: [0, 600] }; sampleMovement();
 at = T0 + 8000; pos.C = [100, 0]; sampleMovement();
+pos.C = [900, 0]; sampleMovement();	// the same bridge write read again (nobody watching the map): not a sample
 t.ok('nothing is flagged while the flags are held', flags.length === 0);
 
 nw.noteGameTeleport({ action: 'bring', by: { id: 'ADM', steam: 'SADM' }, target: { id: 'B', steam: 'SB' }, ts: T0 + 3000 });

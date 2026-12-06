@@ -1,6 +1,6 @@
 'use strict';
-// DRP_Admin server mod: the PBO is built from bridge.c + the hooks into @DayZAdminTools, takes the bridge's place
-// (init.c is stripped, the death log sees the bridge as present), and its events.jsonl is read into the event list.
+// DRP_Admin server mod: the PBO is built from bridge.c + the hooks into @DayZAdminTools and is the only bridge form
+// (an old init.c copy is stripped, the death log turns the mod on by itself), and its events.jsonl is read into the event list.
 const fs = require('fs'); const path = require('path');
 let running = false;
 const t = require('./harness').setup({ name: 'drpadmin', stubs: { './server@drpadmin': { status: () => ({ running }) }, './server@deathlog': { status: () => ({ running: true }) } } });
@@ -11,32 +11,36 @@ const dir = path.join(settings.paths().serverDir, '@DayZAdminTools');
 const pbo = path.join(dir, 'addons', 'drp_admin_server.pbo');
 const initC = path.join(md, 'init.c');
 
-// the bridge source becomes DRPA_Bridge with a settable world size
+// the bridge source becomes DRPA_Bridge in 4_World (the entity hooks there call it), with the mod version in it
 const src = da.sources();
-const bridge = src.find(f => /drpa_bridge\.c$/.test(f.name)).text;
-t.ok('bridge renamed for the mod', /^class DRPA_Bridge\b/m.test(bridge) && !/DZAT_Bridge/.test(bridge));
-t.ok('world size is a variable set at mission start', /static float WORLD = 15360;/.test(bridge) && !/__DZAT_WORLD__/.test(bridge) && /static const int VERSION = \d+;/.test(bridge));
-t.ok('mission hook calls the mod bridge', /DRPA_Bridge\.Tick\(timeslice\)/.test(src.find(f => /drpa_mission\.c$/.test(f.name)).text));
+const bridgeFile = src.find(f => /drpa_bridge\.c$/.test(f.name));
+const bridge = bridgeFile.text;
+t.ok('bridge renamed for the mod, in the world module', /^class DRPA_Bridge\b/m.test(bridge) && !/DZAT_Bridge/.test(bridge) && /^scripts\\4_World\\/.test(bridgeFile.name));
+t.ok('mod version in the bridge, no world size placeholder', /static const int VERSION = \d+;/.test(bridge) && !/__DZAT_WORLD__|WORLD/.test(bridge));
+t.ok('no world sweep, no periodic gear walk: event hooks instead', !/GetObjectsAtPosition\(centre/.test(bridge) && /static void OnDeath\(PlayerBase/.test(bridge) && /static void OnDisconnect\(PlayerBase/.test(bridge) && /static bool Watching\(\)/.test(bridge));
+const events = src.find(f => /drpa_events\.c$/.test(f.name)).text, mission = src.find(f => /drpa_mission\.c$/.test(f.name)).text;
+t.ok('vehicles, flags and deaths reach the bridge from the hooks', /modded class Transport[\s\S]*DRPA_Bridge\.Track\(this\)/.test(events) && /modded class TerritoryFlag[\s\S]*DRPA_Bridge\.Track\(this\)/.test(events) && /DRPA_Bridge\.OnDeath\(this\)/.test(events));
+t.ok('mission hook ticks the bridge and hands it connects', /DRPA_Bridge\.Tick\(timeslice\)/.test(mission) && /DRPA_Bridge\.OnConnect\(player\)/.test(mission) && /DRPA_Bridge\.OnDisconnect\(player\)/.test(mission));
 t.ok('config loads world and mission scripts', /DRP_Admin_Server\/scripts\/4_World/.test(src[0].text) && /DRP_Admin_Server\/scripts\/5_Mission/.test(src[0].text));
 
-// off: the init.c bridge as before, nothing in the mod folder
-dl.ensureBridge();
-t.ok('off: init.c gets the bridge', /DZAT_Bridge\.Tick\(/.test(fs.readFileSync(initC, 'utf8')));
-t.ok('off: no launch folder', da.launchMod() === null && !fs.existsSync(pbo));
-
-// on: PBO built, bridge moves out of init.c, death log sees the bridge via the mod
-const st = da.setEnabled(true);
-const buf = fs.readFileSync(pbo);
-t.ok('on: PBO written with the prefix and every script', st.installed && st.upToDate && buf.includes(Buffer.from('DRP_Admin_Server\0')) && ['config.cpp', 'scripts\\4_World\\drpa_events.c', 'scripts\\5_Mission\\drpa_bridge.c', 'scripts\\5_Mission\\drpa_mission.c'].every(n => buf.includes(Buffer.from(n + '\0'))));
-t.ok('on: -serverMod gets @DayZAdminTools', da.launchMod() === '@DayZAdminTools');
+// a bridge an older version wrote into init.c, with the mod off: the start strips it and turns the mod on
+fs.writeFileSync(initC, fs.readFileSync(initC, 'utf8').replace('class CustomMission: MissionServer\r\n{', '// >>> DayZ Admin Tools bridge v10 (managed by the tool: do not edit between the markers)\r\nclass DZAT_Bridge\r\n{\r\n}\r\n// <<< DayZ Admin Tools bridge\r\nclass CustomMission: MissionServer\r\n{\r\n\t// DZAT-HOOK-BEGIN (managed by DayZ Admin Tools)\r\n\toverride void OnUpdate(float timeslice)\r\n\t{\r\n\t\tsuper.OnUpdate(timeslice);\r\n\t\tDZAT_Bridge.Tick(timeslice); // DayZ Admin Tools hook\r\n\t}\r\n\t// DZAT-HOOK-END'));
+t.ok('off: no launch folder yet', da.launchMod() === null && !fs.existsSync(pbo));
 let r = dl.ensureBridge();
-t.ok('on: init.c bridge removed at start', r.action === 'moved' && !/DZAT_Bridge/.test(fs.readFileSync(initC, 'utf8')), JSON.stringify(r));
-t.ok('on: second start leaves init.c alone', dl.ensureBridge().action === 'mod');
+const initNow = fs.readFileSync(initC, 'utf8');
+t.ok('start: old init.c bridge stripped, mod turned on and built', r.action === 'installed' && !/DZAT_Bridge|DayZ Admin Tools bridge/.test(initNow) && /class CustomMission: MissionServer/.test(initNow) && da.status().enabled && fs.existsSync(pbo), JSON.stringify(r) + initNow.slice(0, 200));
+const st = da.status();
+const buf = fs.readFileSync(pbo);
+t.ok('on: PBO written with the prefix and every script', st.installed && st.upToDate && buf.includes(Buffer.from('DRP_Admin_Server\0')) && ['config.cpp', 'scripts\\4_World\\drpa_bridge.c', 'scripts\\4_World\\drpa_events.c', 'scripts\\5_Mission\\drpa_mission.c'].every(n => buf.includes(Buffer.from(n + '\0'))), JSON.stringify(st));
+t.ok('on: -serverMod gets @DayZAdminTools', da.launchMod() === '@DayZAdminTools');
+t.ok('on: second start is quiet', dl.ensureBridge().action === 'mod');
 const bs = dl.bridgeStatus();
-t.ok('death log reports the bridge via the mod', bs.installed && bs.upToDate && bs.via === 'mod', JSON.stringify(bs));
-let threw = null; try { dl.installBridge(); } catch (e) { threw = e.message; }
-t.ok('installing into init.c is refused while the mod is on', /DRP_Admin/.test(threw || ''));
+t.ok('death log reports the bridge via the mod, init.c clean', bs.installed && bs.upToDate && bs.via === 'mod' && bs.legacyInitC === false, JSON.stringify(bs));
 t.ok('ensure keeps a current build', da.ensure().action === 'ok');
+// the bridge switch off: the start leaves the mod alone
+settings.save({ deathlog: { bridge: false } });
+t.ok('bridge switched off: start does nothing', dl.ensureBridge().action === 'off');
+settings.save({ deathlog: { bridge: true } });
 
 // a stale build (bridge.c edited) is rebuilt
 fs.writeFileSync(path.join(dir, 'drp_admin.txt'), 'old');
@@ -49,7 +53,9 @@ t.ok('server running: off is deferred', off.pendingRestart && fs.existsSync(pbo)
 t.ok('the loaded mod still counts as the bridge until the restart', dl.bridgeStatus().via === 'mod');
 running = false;
 t.ok('next start removes it and the folder', da.ensure().action === 'removed' && !fs.existsSync(dir));
-t.ok('off again: init.c gets the bridge back', dl.ensureBridge().action === 'installed' && /DZAT_Bridge\.Tick\(/.test(fs.readFileSync(initC, 'utf8')));
+t.ok('off again: the death log turns the mod back on at the next start', dl.ensureBridge().action === 'installed' && da.status().enabled && fs.existsSync(pbo) && !/DZAT_Bridge/.test(fs.readFileSync(initC, 'utf8')));
+t.ok('Remove on the Death log page turns the mod off', (dl.removeBridge(), !da.status().enabled && !fs.existsSync(pbo)));
+t.ok('Install on the Death log page turns it on', (dl.installBridge(), dl.bridgeStatus().installed && da.status().enabled));
 
 // events
 const ev = path.join(settings.paths().profilesDir, 'DayZAdminTools', 'events.jsonl');

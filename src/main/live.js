@@ -1,6 +1,8 @@
 'use strict';
-// Live players for the map and the admin actions on them. Positions come from the bridge script in the mission
-// (profiles\DayZAdminTools\players.txt, rewritten every 1.5 s); in-game actions go through its command queue
+// Live players for the map and the admin actions on them. Positions come from the bridge in the DRP_Admin server mod
+// (profiles\DayZAdminTools\players.txt). The bridge writes it every 1.5 s only while someone watches: players() stamps
+// watch.txt (local time) on every call, the bridge reads that stamp and goes back to one write a minute 20 s after
+// the last one. peek() reads without stamping (health, movement watch). In-game actions go through the command queue
 // (deathlog.sendCommand); kick, ban and messages go through RCon.
 const fs = require('fs');
 const path = require('path');
@@ -8,18 +10,30 @@ const settings = require('./settings');
 
 let emitRef = () => {};
 const file = () => path.join(settings.paths().profilesDir, 'DayZAdminTools', 'players.txt');
-let last = null;
+const watchFile = () => path.join(settings.paths().profilesDir, 'DayZAdminTools', 'watch.txt');
+let last = null, watchedAt = 0;
+// the bridge compares this with the server's local clock (same machine), in its own stamp format
+const pad = (n) => String(n).padStart(2, '0');
+function stamp(d = new Date()) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; }
+function watch() {
+  if (Date.now() - watchedAt < 1000) return;
+  watchedAt = Date.now();
+  try { fs.mkdirSync(path.dirname(watchFile()), { recursive: true }); fs.writeFileSync(watchFile(), stamp() + '\r\n'); } catch { /* the bridge then stays at one write a minute */ }
+}
+// the bridge writes every 1.5 s while watched, else every 60 s: older than this means it is not running
+const STALE_MS = 90000;
+function peek() { return players({ watch: false }); }
 
-// { available, reason, at, players: [{ id, steam, name, x, y, z, heading, health, blood, alive, vehicle, god }] }
-function players() {
+// { available, reason, at, fps, players: [{ id, steam, name, x, y, z, heading, health, blood, alive, vehicle, god, frozen, invisible }] }
+function players({ watch: w = true } = {}) {
   const server = require('./server').status();
   if (!server.running) return { available: false, reason: 'The server is not running.', players: [] };
+  if (w) watch();
   let st; try { st = fs.statSync(file()); } catch {
     let bridge = null; try { bridge = require('./deathlog').bridgeStatus(); } catch { /* ignore */ }
-    return { available: false, reason: bridge && !bridge.installed ? 'Live positions need the bridge script: Death log page → Install, then restart the server.' : 'Waiting for the first positions (the bridge writes them once the server has finished loading).', players: [] };
+    return { available: false, reason: bridge && !bridge.installed ? 'Live positions need the DRP_Admin server mod (the bridge): Death log page → Install, then restart the server.' : 'Waiting for the first positions (the bridge writes them once the server has finished loading).', players: [] };
   }
-  // the bridge rewrites the file every 1.5 s; older than 20 s means the mission script is not running (old bridge or frozen server)
-  if (Date.now() - st.mtimeMs > 20000) return { available: false, reason: `No live positions for ${Math.round((Date.now() - st.mtimeMs) / 1000)} s: the server is frozen or still runs an older bridge script (restart it to load the new one).`, at: st.mtimeMs, players: [] };
+  if (Date.now() - st.mtimeMs > STALE_MS) return { available: false, reason: `No live positions for ${Math.round((Date.now() - st.mtimeMs) / 1000)} s: the server is frozen or still runs an older bridge (restart it to load the new one).`, at: st.mtimeMs, players: [] };
   if (last && last.mtime === st.mtimeMs) return last.data;
   const text = fs.readFileSync(file(), 'utf8');
   if (!text.startsWith('#begin') || !/\n#end\s*$/.test(text)) return last ? last.data : { available: false, reason: 'Reading…', players: [] }; // caught mid-write
@@ -37,7 +51,7 @@ function players() {
   return data;
 }
 
-// Vehicles and territory flags the bridge found (vehicles.txt and flags.txt, rewritten every 3 s; bridge v5).
+// Vehicles and territory flags the bridge knows (vehicles.txt and flags.txt: every 3 s while watched, else every 60 s).
 // { available, reason, at, vehicles: [{ id, cls, x, y, z, heading, health, fuel, engine, driver, crew, ruined }], flags: [{ x, y, z, refresher }] }
 const worldFile = (n) => path.join(settings.paths().profilesDir, 'DayZAdminTools', n);
 let lastWorld = null;
@@ -48,11 +62,11 @@ function framed(name) {
   return { mtime: st.mtimeMs, lines: text.split(/\r?\n/).filter(l => l && l[0] !== '#') };
 }
 function world() {
-  const P = players(); const none = (reason) => ({ available: false, reason, vehicles: [], flags: [] });
+  const P = peek(); const none = (reason) => ({ available: false, reason, vehicles: [], flags: [] });
   if (!P.available) return none(P.reason);
   const V = framed('vehicles.txt'); const F = framed('flags.txt');
-  if (!V) return none('Vehicles and flags need bridge script v5: Death log page → Install, then restart the server.');
-  if (Date.now() - V.mtime > 30000) return none('The bridge has not written vehicles for a while (server frozen or still loading).');
+  if (!V) return none('Vehicles and flags need the DRP_Admin server mod (the bridge): Death log page → Install, then restart the server.');
+  if (Date.now() - V.mtime > STALE_MS) return none('The bridge has not written vehicles for a while (server frozen or still loading).');
   if (lastWorld && lastWorld.mtime === V.mtime) return lastWorld.data;
   if (!V.lines) return lastWorld ? lastWorld.data : none('Reading…');
   const vehicles = [];
@@ -223,4 +237,4 @@ async function act(action, id, args = {}, by = 'app') {
 
 function init(emit) { emitRef = emit; }
 
-module.exports = { init, players, world, act, vact, kits, kitItems, saveKit, deleteKit, vehicles, spawnAt };
+module.exports = { init, players, peek, watch, world, act, vact, kits, kitItems, saveKit, deleteKit, vehicles, spawnAt };

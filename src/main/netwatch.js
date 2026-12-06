@@ -1,8 +1,8 @@
 'use strict';
 // Movement and ping watch: flags speed hacks, teleports and lag switching from live data instead of only from fights.
 //
-// Movement: the bridge's live positions (live.players(), rewritten every 1.5 s) are sampled every 4 s for every
-// player. On foot faster than footMps, or in a vehicle faster than vehicleMps, on two samples in a row is flagged as
+// Movement: the bridge's live positions (live.peek(): every 1.5 s while an admin watches the map, else once a minute,
+// so this never wakes the fast cadence) are sampled every 4 s; a sample the bridge has not renewed is skipped. On foot faster than footMps, or in a vehicle faster than vehicleMps, on two samples in a row is flagged as
 // "impossible movement"; a single jump of teleportM or more on foot (vehicleTeleportM in a vehicle) is flagged at once.
 // Not checked: dead players, players the tool just teleported (map, Discord, death teleports; noteTeleport), the first
 // position after a login or respawn, and players in god mode, frozen or invisible (admins at work).
@@ -79,12 +79,16 @@ function releaseHeld(now = Date.now()) {
 const graced = (p) => [p.id, p.steam].some(k => k && (teleported.get(k) || 0) > Date.now()) || (p.vehicle && vehicleGraceUntil > Date.now());
 
 // ---------- movement ----------
+let lastSampleAt = 0;
 function sampleMovement() {
   let data;
-  try { data = require('./live').players(); } catch { return; }
+  try { data = require('./live').peek(); } catch { return; }
   if (!data.available) return;
   liveAt = Date.now();
   releaseHeld();
+  // the bridge writes once a minute while nobody watches the map: the same file is not a new sample
+  if (data.at && data.at === lastSampleAt) return;
+  lastSampleAt = data.at || 0;
   const c = cfg();
   const ts = data.at || Date.now();
   const seen = new Set();
