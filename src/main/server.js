@@ -205,7 +205,6 @@ function start() {
   try { require('./rcon').ensureConfigured(); } catch (e) { emitRef('console', { source: 'rcon', line: 'RCon auto-configuration failed: ' + e.message }); }
   try { require('./drpadmin').ensure(); } catch (e) { emitRef('console', { source: 'drpadmin', line: 'DRP_Admin mod: ' + e.message }); }
   try { require('./deathlog').ensureBridge(); } catch (e) { emitRef('console', { source: 'deathlog', line: 'Bridge script: ' + e.message }); }
-  try { require('./anticheat').ensure(); } catch (e) { emitRef('console', { source: 'anticheat', line: 'Anti-dupe mod: ' + e.message }); }
   fs.mkdirSync(p.profilesDir, { recursive: true });
   clearTimeout(restartTimer); restartTimer = null;
   manualStop = false;

@@ -44,13 +44,6 @@ t.ok('ensure keeps a current build', da.ensure().action === 'ok');
 fs.writeFileSync(path.join(dir, 'drp_admin.txt'), 'old');
 t.ok('stale build is rebuilt at start', da.ensure().action === 'updated' && da.status().upToDate);
 
-// shared folder: anti-dupe on and off does not touch the DRP_Admin PBO, and an off anti-dupe PBO is taken out
-ac.setEnabled(true);
-t.ok('both PBOs side by side', fs.existsSync(path.join(dir, 'addons', 'dzat_anticheat.pbo')) && fs.existsSync(pbo));
-settings.save({ anticheat: { mod: false } });
-r = ac.ensure();
-t.ok('anti-dupe off: its PBO is removed, DRP_Admin stays', r.action === 'removed' && !fs.existsSync(path.join(dir, 'addons', 'dzat_anticheat.pbo')) && fs.existsSync(pbo));
-
 // while the server runs the toggle only saves
 running = true;
 const off = da.setEnabled(false);

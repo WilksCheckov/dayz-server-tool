@@ -11,7 +11,6 @@ const t = require('./harness').setup({ name: 'drpmap', stubs: {
     spawns: (n) => { if (n !== 'AKM') throw new Error('Unknown item ' + n); return { buildings: 2, spots: [{ x: 100.4, z: 200.6, points: 1 }, { x: 300, z: 400, points: 5 }] }; },
     vehicleSpawns: () => [{ event: 'VehicleCivilianSedan', types: ['CivilianSedan'], positions: [{ x: 5000, z: 6000 }] }]
   },
-  './anticheat@drpmap': { liveLoot: () => ({ available: true, at: Date.now() - 120000, classes: ['AKM', 'Rag'], places: ['-', 'Land_Barn'], items: [[0, 100, 200, 1], [0, 300, 400, 0], [1, 5, 5, 0]] }) },
   './live@drpmap': { kits: () => [{ name: 'Medic', lines: ['BandageDressing x2', 'Morphine'] }], kitItems: () => ['BandageDressing', 'BandageDressing', 'Morphine'] },
   './tickets@drpmap': { all: () => [
     { id: '0007', status: 'open', player: 'Bob', subject: 's', game: { title: 'Lost gear', context: { x: 1210.2, z: 3390.7 } } },
@@ -65,12 +64,9 @@ map.ingest();
 const miss = JSON.parse(fs.readFileSync(path.join(dir, 'loot.json'), 'utf8'));
 t.ok('an unknown item says why', !miss.found && /Unknown item/.test(miss.reason), JSON.stringify(miss));
 
-// live items: where an item is now, with the economy's nominal and min
+// live items: the game may still ask where an item is; the answer says the tool no longer tracks items
 fs.writeFileSync(path.join(dir, 'items_req.txt'), 'akm');
 map.ingest();
 const now = JSON.parse(fs.readFileSync(path.join(dir, 'items.json'), 'utf8'));
-t.ok('live items: count, positions, places, nominal and min', now.found && now.item === 'AKM' && now.count === 2 && now.spots[0].text === 'Land_Barn' && now.nominal === 20 && now.min === 10 && now.ago >= 119, JSON.stringify(now));
-fs.writeFileSync(path.join(dir, 'items_req.txt'), 'Mosin');
-map.ingest();
-t.ok('an item that is nowhere says so', /No Mosin in the world/.test(JSON.parse(fs.readFileSync(path.join(dir, 'items.json'), 'utf8')).reason));
+t.ok('live items request answered with the reason', !now.found && /no longer tracks/.test(now.reason), JSON.stringify(now));
 t.done();

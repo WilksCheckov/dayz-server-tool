@@ -64,7 +64,6 @@ async function drawMap() {
   ctx.restore();
   await drawOverlay(ctx, c);
   drawLoot(ctx, c);
-  drawLiveLoot(ctx, c);
   drawZones(ctx, c);
   drawVehicles(ctx, c);
   drawWorld(ctx, c);
@@ -106,7 +105,7 @@ function drawHeatGrid(ctx, c, N, cells, max, alpha) {
 function binEvents(events, N, size, kind) { const grid = new Map(); let max = 0; for (const e of events) { if (kind !== null && e[3] !== kind) continue; const gx = Math.min(N - 1, Math.max(0, Math.floor(e[1] / size * N))), gz = Math.min(N - 1, Math.max(0, Math.floor(e[2] / size * N))); const i = gz * N + gx; const v = (grid.get(i) || 0) + 1; grid.set(i, v); if (v > max) max = v; } return { cells: [...grid.entries()], max }; }
 async function drawOverlay(ctx, c) {
   const mode = $('mapOverlay').value; const info = $('mapOverlayInfo');
-  if (mode === 'none' || mode === 'loot' || mode === 'liveloot' || mode === 'vehicles') { if (mode === 'none') info.textContent = ''; return; }
+  if (mode === 'none' || mode === 'loot' || mode === 'vehicles') { if (mode === 'none') info.textContent = ''; return; }
   const h = await heatData(); const alpha = Number($('mapOverlayAlpha').value) / 100;
   if (!h || (!h.events.length && !h.deaths.length)) { info.textContent = 'No data in this time range. It fills from the admin log (-adminlog) while players play; "Rebuild from all logs" reads older logs.'; return; }
   const N = h.N, size = h.size;
@@ -123,92 +122,30 @@ async function drawOverlay(ctx, c) {
   }
 }
 
-// ----- actual loot now (positions exported by the anti-dupe mod) -----
-let liveLoot = null, liveLootAt = 0, liveLootPick = '';
-async function loadLiveLoot(force) {
-  if (!force && liveLoot && Date.now() - liveLootAt < 30000) return liveLoot;
-  try { liveLoot = await ipc.invoke('anticheat:liveLoot'); liveLootAt = Date.now(); } catch (e) { toast(e.message, true); }
-  return liveLoot;
-}
-function liveLootFiltered() {
-  const L = liveLoot; if (!L || !L.available) return [];
-  const q = $('liveLootSearch').value.trim().toLowerCase(); const cat = $('liveLootCat').value; const ground = $('liveLootGround').checked;
-  const pick = liveLootPick.toLowerCase();
-  return L.items.filter(it => (!pick || L.classes[it[0]].toLowerCase() === pick) && (!q || L.classes[it[0]].toLowerCase().includes(q)) && (!cat || L.classCat[it[0]] === cat) && (!ground || it[3] === 0));
-}
-function renderLiveLootList() {
-  const L = liveLoot; const box = $('liveLootList');
-  if (!L || !L.available) { box.innerHTML = `<div class="muted" style="padding:6px">${esc((L && L.reason) || 'No data yet.')}</div>`; $('liveLootWhen').textContent = ''; return; }
-  $('liveLootWhen').textContent = 'as of ' + new Date(L.at).toLocaleTimeString();
-  const cats = [...new Set([...L.classCat, ...(lootItems || []).map(i => i.category[0] || '')].filter(Boolean))].sort(); const sel = $('liveLootCat');
-  if (sel.options.length !== cats.length + 1) { const cur = sel.value; sel.innerHTML = '<option value="">All types</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join(''); sel.value = cur; }
-  const q = $('liveLootSearch').value.trim().toLowerCase(); const cat = $('liveLootCat').value; const ground = $('liveLootGround').checked;
-  // counts of what is in the world now, keyed without case; then every economy item, with 0 when none is out
-  const counts = new Map(), shown = new Map();
-  for (const it of L.items) { if (ground && it[3] !== 0) continue; const n = L.classes[it[0]]; if (q && !n.toLowerCase().includes(q)) continue; if (cat && L.classCat[it[0]] !== cat) continue; const k = n.toLowerCase(); counts.set(k, (counts.get(k) || 0) + 1); if (!shown.has(k)) shown.set(k, n); }
-  for (const i of lootItems || []) { const k = i.name.toLowerCase(); if (shown.has(k)) { shown.set(k, i.name); continue; } if (q && !k.includes(q)) continue; if (cat && (i.category[0] || '') !== cat) continue; shown.set(k, i.name); }
-  const rows = [...shown.entries()].map(([k, n]) => [n, counts.get(k) || 0]).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
-  const total = [...counts.values()].reduce((x, y) => x + y, 0);
-  box.innerHTML = `<div class="ip-item ${liveLootPick ? '' : 'on'}" data-name=""><span>All matching items (${rows.length.toLocaleString()} types)</span><span class="muted">${total.toLocaleString()}</span></div>` + rows.map(([n, k]) => `<div class="ip-item ${liveLootPick.toLowerCase() === n.toLowerCase() ? 'on' : ''}" data-name="${esc(n)}"><span>${esc(n)}</span><span class="muted">${k ? k.toLocaleString() : 'none in the world'}</span></div>`).join('');
-}
-function drawLiveLoot(ctx, c) {
-  if ($('mapOverlay').value !== 'liveloot') return;
-  const info = $('mapOverlayInfo'); const L = liveLoot;
-  if (!L || !L.available) { info.textContent = (L && L.reason) || 'Loading…'; return; }
-  const pts = liveLootFiltered(); const alpha = Number($('mapOverlayAlpha').value) / 100; const size = worldSize();
-  if (mapState.view.scale >= 3 || pts.length <= 400) {
-    for (const it of pts) { const [x, y] = toScreen(c, it[1], it[2]); ctx.beginPath(); ctx.arc(x, y, it[3] === 0 ? 3 : 2.5, 0, Math.PI * 2); ctx.fillStyle = it[3] === 0 ? `rgba(255,200,60,${0.5 + 0.5 * alpha})` : `rgba(120,190,255,${0.5 + 0.5 * alpha})`; ctx.fill(); }
-  } else {
-    const N = 128; const grid = new Map(); let max = 0;
-    for (const it of pts) { const gx = Math.min(N - 1, Math.max(0, Math.floor(it[1] / size * N))), gz = Math.min(N - 1, Math.max(0, Math.floor(it[2] / size * N))); const i = gz * N + gx; const v = (grid.get(i) || 0) + 1; grid.set(i, v); if (v > max) max = v; }
-    drawHeatGrid(ctx, c, N, grid, max, alpha);
-  }
-  const ground = pts.filter(it => it[3] === 0).length;
-  info.textContent = `${pts.length.toLocaleString()} item(s)${liveLootPick ? ' of ' + liveLootPick : ''}: ${ground.toLocaleString()} on the ground, ${(pts.length - ground).toLocaleString()} in containers, tents or vehicles · as of ${new Date(L.at).toLocaleTimeString()} (updates every 5 min) · zoom in for single items (yellow = ground, blue = stored)`;
-}
-
-// ----- vehicles: spawn points from the mission, live positions from the anti-dupe mod -----
+// ----- vehicle spawn points from the mission (the vehicles on the server now are the Vehicles layer) -----
 const VEH_COLORS = ['#ff5252', '#4fc3f7', '#ffd54f', '#81c784', '#ba68c8', '#ff8a65', '#90a4ae', '#f06292', '#aed581', '#7986cb'];
 let vehSpawns = null, vehPick = '';
 async function loadVehicles() {
   try { vehSpawns = await ipc.invoke('lootmap:vehicleSpawns'); } catch (e) { vehSpawns = []; toast(e.message, true); }
-  await loadLiveLoot(true);
 }
 function vehColor(event) { const i = (vehSpawns || []).findIndex(e => e.event === event); return VEH_COLORS[(i < 0 ? 0 : i) % VEH_COLORS.length]; }
 function vehEventOf(cls) { const lc = String(cls).toLowerCase(); const e = (vehSpawns || []).find(ev => ev.types.some(t => t.toLowerCase() === lc)); return e ? e.event : null; }
-function liveVehicles() { return liveLoot && liveLoot.available && liveLoot.vehiclesKnown ? (liveLoot.vehicles || []) : null; }
 function renderVehList() {
-  const box = $('vehList'); const live = liveVehicles();
-  $('vehWhen').textContent = live ? 'as of ' + new Date(liveLoot.at).toLocaleTimeString() : '';
-  const counts = new Map(); for (const v of (live || [])) { const ev = vehEventOf(v.cls) || 'Other'; counts.set(ev, (counts.get(ev) || 0) + 1); }
-  const rows = (vehSpawns || []).map(e => `<div class="ip-item ${vehPick === e.event ? 'on' : ''}" data-name="${esc(e.event)}" title="${esc(e.types.join(', '))}"><span><span class="veh-swatch" style="background:${vehColor(e.event)}"></span>${esc(e.event.replace(/^Vehicle/, ''))}</span><span class="muted">${e.positions.length} spots · ${live ? (counts.get(e.event) || 0) + ' now / ' : ''}nominal ${e.nominal ?? '?'}${e.active ? '' : ' · off'}</span></div>`);
-  if (live && counts.get('Other')) rows.push(`<div class="ip-item ${vehPick === 'Other' ? 'on' : ''}" data-name="Other"><span><span class="veh-swatch" style="background:#ffffff"></span>Other vehicles</span><span class="muted">${counts.get('Other')} now</span></div>`);
-  box.innerHTML = `<div class="ip-item ${vehPick ? '' : 'on'}" data-name=""><span>All vehicle types</span><span class="muted">${(vehSpawns || []).reduce((a, e) => a + e.positions.length, 0)} spots${live ? ' · ' + live.length + ' now' : ''}</span></div>` + rows.join('') + (live ? '' : `<div class="muted" style="padding:6px">${esc(liveLoot && liveLoot.available && !liveLoot.vehiclesKnown ? 'Vehicle positions need the anti-dupe mod v3, which installs itself at the next server start.' : (liveLoot && liveLoot.reason) || 'Where vehicles are now needs the anti-dupe server mod (Statistics → Dupe detection).')}</div>`);
+  const box = $('vehList');
+  const rows = (vehSpawns || []).map(e => `<div class="ip-item ${vehPick === e.event ? 'on' : ''}" data-name="${esc(e.event)}" title="${esc(e.types.join(', '))}"><span><span class="veh-swatch" style="background:${vehColor(e.event)}"></span>${esc(e.event.replace(/^Vehicle/, ''))}</span><span class="muted">${e.positions.length} spots · nominal ${e.nominal}</span></div>`);
+  box.innerHTML = `<div class="ip-item ${vehPick ? '' : 'on'}" data-name=""><span>All vehicle types</span><span class="muted">${(vehSpawns || []).reduce((a, e) => a + e.positions.length, 0)} spots</span></div>` + rows.join('');
 }
 function drawVehicles(ctx, c) {
   if ($('mapOverlay').value !== 'vehicles' || !vehSpawns) return;
-  const alpha = Number($('mapOverlayAlpha').value) / 100; const zoomed = mapState.view.scale >= 2.5;
-  let spots = 0, shown = 0;
-  if ($('vehShowSpawns').checked) {
-    for (const e of vehSpawns) {
-      if (vehPick && vehPick !== e.event) continue;
-      ctx.strokeStyle = vehColor(e.event); ctx.globalAlpha = 0.45 + 0.55 * alpha; ctx.lineWidth = 2;
-      for (const p of e.positions) { const [x, y] = toScreen(c, p.x, p.z); ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.stroke(); spots++; }
-      ctx.globalAlpha = 1;
-    }
+  const alpha = Number($('mapOverlayAlpha').value) / 100;
+  let spots = 0;
+  for (const e of vehSpawns) {
+    if (vehPick && vehPick !== e.event) continue;
+    ctx.strokeStyle = vehColor(e.event); ctx.globalAlpha = 0.45 + 0.55 * alpha; ctx.lineWidth = 2;
+    for (const p of e.positions) { const [x, y] = toScreen(c, p.x, p.z); ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.stroke(); spots++; }
+    ctx.globalAlpha = 1;
   }
-  const live = liveVehicles();
-  if (live && $('vehShowLive').checked) {
-    ctx.font = '11px Segoe UI';
-    for (const v of live) {
-      const ev = vehEventOf(v.cls) || 'Other'; if (vehPick && vehPick !== ev) continue;
-      const [x, y] = toScreen(c, v.x, v.z); const col = ev === 'Other' ? '#ffffff' : vehColor(ev);
-      ctx.fillStyle = col; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.rect(x - 5, y - 5, 10, 10); ctx.fill(); ctx.stroke();
-      if (zoomed) { const label = `${v.cls}${Number.isFinite(v.health) ? ' · ' + Math.round(v.health * 100) + '%' : ''}`; const tw = ctx.measureText(label).width; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x + 8, y - 7, tw + 6, 14); ctx.fillStyle = '#fff'; ctx.fillText(label, x + 11, y + 4); }
-      shown++;
-    }
-  }
-  $('mapOverlayInfo').textContent = `${spots.toLocaleString()} spawn point(s) (circles)${live ? ` · ${shown} vehicle(s) on the map now (squares, as of ${new Date(liveLoot.at).toLocaleTimeString()})` : ' · live positions need the anti-dupe mod'} · colours match the list · zoom in for names and condition`;
+  $('mapOverlayInfo').textContent = `${spots.toLocaleString()} spawn point(s) · colours match the list`;
 }
 
 // ----- loot spawn overlay -----
@@ -267,13 +204,8 @@ function mapInit() {
     if (mapState.measure) { mapState.measure = null; scheduleDraw(); }
   });
   c.addEventListener('dblclick', () => { mapState.view = { scale: 1, ox: 0, oy: 0 }; scheduleDraw(); });
-  $('mapOverlay').onchange = async () => { const loot = $('mapOverlay').value === 'loot'; const live = $('mapOverlay').value === 'liveloot'; const veh = $('mapOverlay').value === 'vehicles'; $('lootPanel').hidden = !loot; $('liveLootPanel').hidden = !live; $('vehPanel').hidden = !veh; if (veh) { await loadVehicles(); renderVehList(); } if (loot) { await loadLootItems(); renderLootList(); } if (live) { await Promise.all([loadLiveLoot(true), loadLootItems()]); renderLiveLootList(); } scheduleDraw(); };
-  const liveRefresh = () => { renderLiveLootList(); scheduleDraw(); };
-  $('liveLootSearch').addEventListener('input', () => { liveLootPick = ''; liveRefresh(); }); $('liveLootCat').onchange = () => { liveLootPick = ''; liveRefresh(); }; $('liveLootGround').onchange = liveRefresh;
-  $('liveLootList').addEventListener('click', e => { const it = e.target.closest('.ip-item'); if (!it) return; liveLootPick = it.dataset.name || ''; liveRefresh(); });
-  setInterval(async () => { if ($('mapOverlay').value === 'liveloot' && document.querySelector('#page-map.active')) { await loadLiveLoot(true); liveRefresh(); } if ($('mapOverlay').value === 'vehicles' && document.querySelector('#page-map.active')) { await loadLiveLoot(true); renderVehList(); scheduleDraw(); } }, 60000);
+  $('mapOverlay').onchange = async () => { const loot = $('mapOverlay').value === 'loot'; const veh = $('mapOverlay').value === 'vehicles'; $('lootPanel').hidden = !loot; $('vehPanel').hidden = !veh; if (veh) { await loadVehicles(); renderVehList(); } if (loot) { await loadLootItems(); renderLootList(); } scheduleDraw(); };
   $('vehList').addEventListener('click', e => { const it = e.target.closest('.ip-item'); if (!it) return; vehPick = it.dataset.name || ''; renderVehList(); scheduleDraw(); });
-  $('vehShowSpawns').onchange = $('vehShowLive').onchange = () => scheduleDraw();
   $('mapOverlayAlpha').oninput = scheduleDraw; $('mapRange').onchange = () => { heatCache.at = 0; scheduleDraw(); };
   $('lootSearch').addEventListener('input', renderLootList);
   $('lootList').addEventListener('click', e => { const it = e.target.closest('.ip-item'); if (!it) return; pickLootItem(it.dataset.name); renderLootList(); });

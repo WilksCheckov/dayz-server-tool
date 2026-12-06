@@ -131,7 +131,8 @@ function answerLoot() {
   return true;
 }
 
-// ---------- live items from the game: where one item is now (the anti-dupe mod's item positions, every 5 min) ----------
+// ---------- live items from the game: where one item is now. The tool no longer tracks live item positions (the
+// anti-dupe mod that exported them was removed in v0.1.79), so every request is answered with that reason. ----------
 let itemsReqAt = 0, itemsReqItem = null;
 function answerItems() {
   const req = path.join(dir(), 'items_req.txt');
@@ -139,21 +140,7 @@ function answerItems() {
   const item = fs.readFileSync(req, 'utf8').trim().slice(0, 80);
   if (st.mtimeMs === itemsReqAt && item === itemsReqItem && fs.existsSync(path.join(dir(), 'items.json'))) return false;
   itemsReqAt = st.mtimeMs; itemsReqItem = item;
-  const out = { now: now(), item, found: false, reason: '', count: 0, nominal: -1, min: -1, ago: 0, spots: [] };
-  try {
-    const live = require('./anticheat').liveLoot();
-    if (!live.available) throw new Error(live.reason || 'No live item positions yet.');
-    // exact class first (case-insensitive), then the first class containing the text
-    const low = item.toLowerCase();
-    let ci = live.classes.findIndex(c => c.toLowerCase() === low);
-    if (ci < 0) ci = live.classes.findIndex(c => c.toLowerCase().includes(low));
-    if (ci < 0) throw new Error(`No ${item} in the world right now.`);
-    const cls = live.classes[ci];
-    const here = live.items.filter(x => x[0] === ci);
-    out.item = cls; out.found = true; out.count = here.length; out.ago = Math.max(0, Math.round((Date.now() - live.at) / 1000));
-    out.spots = here.slice(0, MAX_LOOT).map(x => ({ x: Math.round(x[1]), z: Math.round(x[2]), text: live.places[x[3]] || '' }));
-    try { const t = require('./lootmap').items().find(i => i.name.toLowerCase() === cls.toLowerCase()); if (t) { out.nominal = t.nominal; out.min = t.min; } } catch { /* no types */ }
-  } catch (e) { out.reason = e.message; }
+  const out = { now: now(), item, found: false, reason: 'Live item positions are not available: the tool no longer tracks items in the world.', count: 0, nominal: -1, min: -1, ago: 0, spots: [] };
   writeIfChanged(path.join(dir(), 'items.json'), out);
   return true;
 }

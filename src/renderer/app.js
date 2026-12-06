@@ -1424,9 +1424,9 @@ function drawSpark(id, values, { max = null, color = '#4f8cff' } = {}) {
   const hi = max || Math.max(1, ...present), lo = 0;
   const x = i => (i / Math.max(1, vals.length - 1)) * (W - 2) + 1;
   const y = v => H - 2 - ((v - lo) / (hi - lo)) * (H - 4);
+  if (present.length === 1) { const i = vals.findIndex(v => v !== null); ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x(i), y(vals[i]), 2.5, 0, Math.PI * 2); ctx.fill(); return; }
   ctx.beginPath(); let started = false;
   vals.forEach((v, i) => { if (v === null) { started = false; return; } if (!started) { ctx.moveTo(x(i), y(v)); started = true; } else ctx.lineTo(x(i), y(v)); });
-  if (present.length === 1) { const i = vals.findIndex(v => v !== null); ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x(i), y(vals[i]), 2.5, 0, Math.PI * 2); ctx.fill(); return; }
   ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.lineTo(x(vals.length - 1), H); ctx.lineTo(x(0), H); ctx.closePath();
   ctx.fillStyle = color + '22'; ctx.fill();
@@ -1436,10 +1436,10 @@ async function refreshHealth() {
   const range = live ? 'live' : (Number($('healthRange').value) || 180);
   let hist = await ipc.invoke('health:history', range);
   const cur = await ipc.invoke('health:current');
-  // bucket to ~120 points so the canvas stays readable
-  const step = Math.max(1, Math.ceil(hist.length / 120));
   // the live view keeps every 5 s sample of the last 10 minutes on a fixed time axis, so the line moves as it fills
   if (live) { const slots = 120, now = Date.now(); const grid = new Array(slots).fill(null); for (const m of hist) { const i = slots - 1 - Math.floor((now - m.t) / 5000); if (i >= 0 && i < slots && !grid[i]) grid[i] = m; } hist = grid.map(m => m || { cpu: null, ram: null, fps: null, players: null }); }
+  // bucket to ~120 points so the canvas stays readable
+  const step = Math.max(1, Math.ceil(hist.length / 120));
   const pick = k => { const out = []; for (let i = 0; i < hist.length; i += step) { const slice = hist.slice(i, i + step).map(m => m[k]).filter(v => v !== null && v !== undefined); out.push(slice.length ? Math.round(slice.reduce((x, y) => x + y, 0) / slice.length) : null); } return out; };
   drawSpark('sparkCpu', pick('cpu'), { max: 100, color: '#4f8cff' });
   drawSpark('sparkRam', pick('ram'), { color: '#8a5cff' });
@@ -1448,9 +1448,9 @@ async function refreshHealth() {
   $('valCpu').textContent = cur.cpu === null || cur.cpu === undefined ? '—' : cur.cpu + '%';
   $('valRam').textContent = cur.ramMB ? (cur.ramMB / 1024).toFixed(1) + ' GB' : '—';
   $('valFps').textContent = cur.fps === null || cur.fps === undefined ? '—' : String(cur.fps);
+  $('valFps').title = cur.fpsSource === 'bridge' ? 'Server frame rate counted by the bridge script' : cur.fpsSource === 'rpt' ? 'Average server FPS from the server log (the bridge script reports it live once installed)' : 'No FPS yet: install the bridge script on the Death log page or wait for the server log';
   $('valPlayers').textContent = cur.players === null || cur.players === undefined ? '—' : String(cur.players);
 }
-  $('valFps').title = cur.fpsSource === 'bridge' ? 'Server frame rate counted by the bridge script' : cur.fpsSource === 'rpt' ? 'Average server FPS from the server log (the bridge script reports it live once installed)' : 'No FPS yet: install the bridge script on the Death log page or wait for the server log';
 $('healthRange').onchange = () => refreshHealth();
 ipc.on('health:sample', () => { if (document.querySelector('#page-dashboard.active')) refreshHealth(); });
 async function refreshAlertList() {
@@ -1875,10 +1875,9 @@ async function refreshEconomy() {
 }
 function ecoFillFlagNames() { const kind = $('bulkFlagKind').value; const list = { usage: eco.limits.usages, value: eco.limits.values, tag: eco.limits.tags, category: eco.limits.categories }[kind] || []; $('bulkFlagName').innerHTML = list.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join(''); }
 $('bulkFlagKind').onchange = ecoFillFlagNames;
-document.querySelectorAll('.etab').forEach(t => t.onclick = () => t.dataset.etab === 'live' ? ecoLive() : ecoSetTab(t.dataset.etab));
+document.querySelectorAll('.etab').forEach(t => t.onclick = () => ecoSetTab(t.dataset.etab));
 function ecoSetTab(tab) {
   eco.tab = tab;
-  ecoLiveShow(false);
   if (tab === 'spawnable') loadItemCatalog().then(renderItemPicker).catch(() => {});
   if (tab === 'types') renderBrush();
   document.querySelectorAll('.etab').forEach(x => x.classList.toggle('active', x.dataset.etab === tab));
@@ -1890,36 +1889,6 @@ function ecoSetTab(tab) {
   if (st && list.some(f => f.abs === st.abs)) sel.value = st.abs; else if (list.length) { sel.value = list.find(f => f.exists) ? list.find(f => f.exists).abs : list[0].abs; ecoLoad(); return; }
   ecoRender();
 }
-// Live counts: items in the world now against nominal and min (econinsight.js, from the anti-dupe mod's item sweep).
-const ECO_FILE_CONTROLS = ['ecoFile', 'btnEcoUnregister', 'btnEcoNewFile', 'btnEcoImport', 'ecoInfo', 'btnEcoOpenEditor', 'btnEcoRevert', 'btnEcoSave'];
-let ecoLiveData = null;
-function ecoLiveShow(on) {
-  $('eco-live').hidden = !on;
-  ECO_FILE_CONTROLS.forEach(id => { $(id).hidden = on; });
-  if (on) { ['types', 'events', 'spawnable'].forEach(k => { $('eco-' + k).hidden = true; }); document.querySelectorAll('.etab').forEach(x => x.classList.toggle('active', x.dataset.etab === 'live')); }
-}
-async function ecoLive() {
-  ecoLiveShow(true);
-  $('elInfo').textContent = 'Counting…';
-  try { ecoLiveData = await ipc.invoke('economy:insight'); } catch (e) { ecoLiveData = { available: false, reason: e.message }; }
-  renderEcoLive();
-}
-const EL_STATE = { under: ['bad', 'under min'], over: ['warn', 'over nominal'], unlisted: ['', 'not in types'], ok: ['ok', 'ok'] };
-function renderEcoLive() {
-  const d = ecoLiveData; const body = $('elTable').querySelector('tbody');
-  if (!d || !d.available) { $('elInfo').textContent = ''; body.innerHTML = `<tr><td colspan="9" class="muted">${esc((d && d.reason) || 'No data.')}</td></tr>`; return; }
-  $('elInfo').textContent = `${d.items.toLocaleString()} items, swept ${fmtDate(d.at)} · ${d.summary.under} under min · ${d.summary.over} over nominal · ${d.summary.unlisted} not in types`;
-  const q = $('elSearch').value.trim().toLowerCase(); const st = $('elStatus').value;
-  const order = { under: 0, over: 1, unlisted: 2, ok: 3 };
-  const gap = r => r.status === 'under' ? (r.min || 0) - r.counted : r.status === 'over' ? r.counted - (r.nominal || 0) : r.total;
-  const rows = d.rows.filter(r => (!q || r.name.toLowerCase().includes(q)) && (!st || r.status === st))
-    .sort((a, b) => order[a.status] - order[b.status] || gap(b) - gap(a) || a.name.localeCompare(b.name)).slice(0, 2000);
-  const n = v => v === null || v === undefined ? '<span class="muted">—</span>' : v;
-  body.innerHTML = rows.map(r => `<tr><td class="mono">${esc(r.name)}</td><td>${esc(r.category)}</td><td>${n(r.nominal)}</td><td>${n(r.min)}</td><td><b>${r.counted}</b></td><td>${r.map}</td><td>${r.hoarder}</td><td>${r.cargo}</td><td><span class="badge ${EL_STATE[r.status][0]}">${EL_STATE[r.status][1]}</span></td></tr>`).join('') || '<tr><td colspan="9" class="muted">Nothing matches.</td></tr>';
-}
-$('elSearch').addEventListener('input', () => { clearTimeout(renderEcoLive._t); renderEcoLive._t = setTimeout(renderEcoLive, 200); });
-$('elStatus').onchange = renderEcoLive;
-$('btnElRefresh').onclick = (e) => run(ecoLive, e.target);
 $('ecoFile').onchange = () => ecoLoad();
 $('btnEcoUnregister').onclick = (e) => run(async () => {
   const abs = $('ecoFile').value; const f = (eco.files ? [].concat(eco.files.types, eco.files.events, eco.files.spawnable) : []).find(x => x.abs === abs);
@@ -2766,26 +2735,10 @@ $('susRange').onchange = refreshSuspicious;
 $('btnStatsReset').onclick = (e) => run(async () => { if (!await showModal('Reset statistics', '<p>Delete the daily statistics? Deaths, kills, joins and health history on this page start again from now. The player database, death log and combat statistics are not affected.</p>', [{ label: 'Reset', value: true, primary: true }, { label: 'Cancel', value: false }])) return; await ipc.invoke('stats:reset'); toast('Statistics reset'); refreshStats(); }, e.target);
 async function refreshAnticheat() {
   let st; try { st = await ipc.invoke('anticheat:status'); } catch { return; }
-  const b = $('acState'); b.className = 'badge ' + (st.enabled && st.upToDate ? 'ok' : st.installed ? 'warn' : '');
-  b.textContent = st.enabled ? (st.upToDate ? `mod on (v${st.version})` : st.installed ? `mod on, v${st.version} installed, v${st.current} available` : 'mod on, not installed yet') : st.installed ? 'mod installed, not loaded' : 'mod off · engine check via bridge';
-  $('acEnabled').checked = !!st.enabled;
-  $('acStats').textContent = st.lastStats ? `mod last reported ${st.lastStats.tracked.toLocaleString()} items tracked, ${st.lastStats.dupes} duplicates (${new Date(st.lastStats.ts).toLocaleTimeString()})` : 'no report from the mod yet';
+  const b = $('acState'); b.className = 'badge ok'; b.textContent = st.dupes ? `${st.dupes} detection${st.dupes === 1 ? '' : 's'} · engine check via bridge` : 'engine check via bridge';
   const rows = await ipc.invoke('anticheat:list', { limit: 200 });
-  $('acTable').querySelector('tbody').innerHTML = rows.length ? rows.map(r => `<tr><td class="mono">${esc(fmtDate(r.ts))}</td><td>${r.source === 'mod' ? 'hidden ID' : 'engine ID'}</td><td>${esc(r.cls)}</td><td class="mono">${esc(r.uid)}</td><td>${esc(r.who[0] || '')}</td><td>${esc(r.who[1] || '')}</td></tr>`).join('') : '<tr><td colspan="6" class="muted">No duplicates detected.</td></tr>';
+  $('acTable').querySelector('tbody').innerHTML = rows.length ? rows.map(r => `<tr><td class="mono">${esc(fmtDate(r.ts))}</td><td>engine ID</td><td>${esc(r.cls)}</td><td class="mono">${esc(r.uid)}</td><td>${esc(r.who[0] || '')}</td><td>${esc(r.who[1] || '')}</td></tr>`).join('') : '<tr><td colspan="6" class="muted">No duplicates detected.</td></tr>';
 }
-$('acEnabled').onchange = (e) => run(async () => {
-  if ($('acEnabled').checked) {
-    const ok = await showModal('Enable the anti-dupe mod', '<p>The mod adds a hidden ID to what the server saves for every item. Items saved before it was enabled do not have one, so the first start with the mod needs a <b>persistence wipe</b> (Mission page → Server Wipe). The same applies when you turn it off again.</p><p class="muted">Players need nothing: it is loaded with -serverMod only.</p>', [{ label: 'Enable', value: true, primary: true }, { label: 'Cancel', value: false }]);
-    if (!ok) { $('acEnabled').checked = false; return; }
-  }
-  await ipc.invoke('anticheat:setEnabled', $('acEnabled').checked); refreshAnticheat();
-}, e.target);
-$('btnAcInstall').onclick = (e) => run(async () => {
-  const st = await ipc.invoke('anticheat:status');
-  if (!st.enabled) { const ok = await showModal('Install the anti-dupe mod', '<p>This writes the mod into the server folder and adds <code>@DayZAdminTools</code> to the -serverMod line (see the Launch tab).</p><p>Items saved before the mod have no hidden ID, so the first start with it needs a <b>persistence wipe</b> (Mission page → Server Wipe). The same applies when you turn it off again.</p>', [{ label: 'Install and enable', value: true, primary: true }, { label: 'Cancel', value: false }]); if (!ok) return; }
-  await ipc.invoke('anticheat:setEnabled', true); toast('Mod written to the server folder and added to -serverMod'); refreshAnticheat();
-}, e.target);
-$('btnAcRemove').onclick = (e) => run(async () => { if (!await showModal('Remove the anti-dupe mod', '<p>Delete the @DayZAdminTools folder from the server? Turn the mod off as well, or it is written again at the next start. Remember the wipe note.</p>', [{ label: 'Remove', value: true, primary: true }, { label: 'Cancel', value: false }])) return; await ipc.invoke('anticheat:remove'); refreshAnticheat(); }, e.target);
 ipc.on('anticheat:changed', () => { if (document.querySelector('#page-stats.active')) refreshAnticheat(); });
 $('btnCombatRebuild').onclick = (e) => run(async () => { const r = await ipc.invoke('combat:rebuild'); toast(`Read ${r.files} log file(s), ${r.events.toLocaleString()} events`); refreshCombat(); }, e.target);
 $('btnStatsRefresh').onclick = () => run(() => Promise.all([refreshStats(), refreshCombat()]));
