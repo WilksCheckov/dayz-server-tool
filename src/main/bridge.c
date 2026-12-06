@@ -13,16 +13,18 @@ class DZAT_Bridge
 	// the body of each player who died this session (by identity id), so a refund can remove it with its gear
 	static ref map<string, PlayerBase> s_Corpses = new map<string, PlayerBase>();
 	static const string DIR = "$profile:DayZAdminTools";
-	// vehicles and flags for the map: found by sweeping the world one cell at a time (4 x 4 cells; the first sweep takes 24 s)
-	// plus whatever a player is driving; a deleted entity turns null and is dropped. Ids: the engine's persistent id, else t<n>.
+	// vehicles and flags for the map: found by sweeping the world one cell at a time (16 x 16 cells of 960 m, asked with a
+	// 720 m radius so the discs overlap; the first sweep takes 6.4 min) plus whatever a player is driving; a deleted entity
+	// turns null and is dropped. Ids: the engine's persistent id, else t<n>. The old 4 x 4 sweep asked the engine for every
+	// object within 2880 m every 6 s for ever, which kept it instantiating map objects over a quarter of the map.
 	static const float WORLD = __DZAT_WORLD__;
 	static ref array<EntityAI> s_Vehicles = new array<EntityAI>();
 	static ref array<string> s_VehIds = new array<string>();
 	static ref array<EntityAI> s_Flags = new array<EntityAI>();
 	static int s_Cell = 0;
 	static int s_VehSeq = 0;
-	// the first sweep runs one cell per tick; after it a cell every 6 s (a full sweep every 96 s), since vehicles are
-	// also picked up from whoever drives them and new ones are rare
+	// the first sweep runs one cell per tick; after it one cell every 6 s on the vehicles/flags phase (a full sweep every
+	// 25.6 min), since vehicles are also picked up from whoever drives them and new ones are rare
 	static bool s_Swept = false;
 	static float s_ScanAcc = 0;
 	// server frame rate: frames counted between two players.txt writes
@@ -30,8 +32,13 @@ class DZAT_Bridge
 	static int s_Fps = 0;
 	// the 3 s work alternates between two phases so vehicles/flags and gear snapshots never land in one frame
 	static int s_Phase = 0;
-	// one gear signature per player: the snapshot JSON is only built when the inventory changed
+	// one gear signature per player: the snapshot JSON is only built when the inventory changed, and (unless the player
+	// died) at most once a minute per player, since a running battery or a radio changes the signature every round
 	static ref map<string, int> s_Sig = new map<string, int>();
+	static ref map<string, float> s_SnapAt = new map<string, float>();
+	// alive players are walked in two halves on alternate snapshot phases (each player every 6 s); dead ones at once
+	static int s_SnapRound = 0;
+	static int s_PruneAcc = 0;
 	// admin commands wait here and run one per tick, so a burst of commands never stalls one frame
 	static ref array<string> s_Pending = new array<string>();
 
@@ -130,10 +137,10 @@ class DZAT_Bridge
 	}
 	static void ScanCell()
 	{
-		float cs = WORLD / 4;
-		int cx = s_Cell % 4;
-		int cz = s_Cell / 4;
-		s_Cell = (s_Cell + 1) % 16;
+		float cs = WORLD / 16;
+		int cx = s_Cell % 16;
+		int cz = s_Cell / 16;
+		s_Cell = (s_Cell + 1) % 256;
 		if (s_Cell == 0) s_Swept = true;
 		vector centre = Vector((cx + 0.5) * cs, 0, (cz + 0.5) * cs);
 		array<Object> objs = new array<Object>();
@@ -362,15 +369,32 @@ class DZAT_Bridge
 			sig = sig * 31 + b1 + b2 + b3 + b4;
 			ItemBase ib = ItemBase.Cast(e);
 			int qv = 0;
-			if (ib && ib.HasQuantity()) qv = ib.GetQuantity() * 10;
+			if (ib && ib.HasQuantity() && ib.GetQuantityMax() > 0)
+			{
+				float qf = ib.GetQuantity() * 4 / ib.GetQuantityMax();
+				qv = qf;
+			}
 			Magazine mag = Magazine.Cast(e);
 			if (mag) qv = qv + mag.GetAmmoCount();
-			int hv = e.GetHealth01("", "") * 100;
-			sig = sig + qv + hv;
+			sig = sig + qv;
 		}
 		if (!dead && s_Sig.Contains(id) && s_Sig.Get(id) == sig) return;
+		float snow = GetGame().GetTickTime();
+		if (!dead && s_SnapAt.Contains(id) && snow - s_SnapAt.Get(id) < 60) return;
 		s_Sig.Set(id, sig);
-		string buf = "";
+		s_SnapAt.Set(id, snow);
+		FileHandle gf = OpenFile(DIR + "/gear.log", FileMode.APPEND);
+		if (gf == 0) return;
+		string steam = p.GetIdentity().GetPlainId();
+		string name = Esc(p.GetIdentity().GetName());
+		vector pos = p.GetPosition();
+		string line = "{\"t\":\"" + Stamp() + "\",\"id\":\"" + id + "\"";
+		line = line + ",\"steam\":\"" + steam + "\",\"name\":\"" + name + "\"";
+		line = line + ",\"dead\":" + BoolStr(dead);
+		line = line + ",\"pos\":[" + pos[0].ToString() + "," + pos[1].ToString() + "," + pos[2].ToString() + "]";
+		line = line + ",\"items\":[";
+		FPrint(gf, line);
+		bool first = true;
 		for (int k = 0; k < items.Count(); k++)
 		{
 			EntityAI it = items[k];
@@ -383,23 +407,36 @@ class DZAT_Bridge
 			if (ib2 && ib2.HasQuantity()) q = ib2.GetQuantity();
 			Magazine mag2 = Magazine.Cast(it);
 			if (mag2) q = mag2.GetAmmoCount();
-			if (buf != "") buf = buf + ",";
 			string one = "{\"c\":\"" + Esc(it.GetType()) + "\",\"p\":\"" + Esc(parent) + "\"";
 			one = one + ",\"e\":\"" + EngineId(it) + "\"";
 			one = one + ",\"q\":" + q.ToString();
 			one = one + ",\"h\":" + it.GetHealth01("", "").ToString() + "}";
-			buf = buf + one;
+			if (!first) one = "," + one;
+			first = false;
+			FPrint(gf, one);
 		}
-		string gear = "[" + buf + "]";
-		string steam = p.GetIdentity().GetPlainId();
-		string name = Esc(p.GetIdentity().GetName());
-		vector pos = p.GetPosition();
-		string line = "{\"t\":\"" + Stamp() + "\",\"id\":\"" + id + "\"";
-		line = line + ",\"steam\":\"" + steam + "\",\"name\":\"" + name + "\"";
-		line = line + ",\"dead\":" + BoolStr(dead);
-		line = line + ",\"pos\":[" + pos[0].ToString() + "," + pos[1].ToString() + "," + pos[2].ToString() + "]";
-		line = line + ",\"items\":" + gear + "}";
-		Append(DIR + "/gear.log", line);
+		FPrintln(gf, "]}");
+		CloseFile(gf);
+	}
+	// every couple of minutes: forget the signature and death state of players who left (the maps grew for ever);
+	// a corpse stays known while its body still exists, so a refund can still remove it
+	static void Prune(array<Man> players)
+	{
+		map<string, int> here = new map<string, int>();
+		for (int i = 0; i < players.Count(); i++)
+		{
+			PlayerBase p = PlayerBase.Cast(players[i]);
+			if (p && p.GetIdentity()) here.Set(p.GetIdentity().GetId(), 1);
+		}
+		array<string> gone = new array<string>();
+		for (int a = 0; a < s_Sig.Count(); a++) if (!here.Contains(s_Sig.GetKey(a))) gone.Insert(s_Sig.GetKey(a));
+		for (int b = 0; b < gone.Count(); b++) { s_Sig.Remove(gone[b]); s_SnapAt.Remove(gone[b]); }
+		gone.Clear();
+		for (int c = 0; c < s_Dead.Count(); c++) if (!here.Contains(s_Dead.GetKey(c))) gone.Insert(s_Dead.GetKey(c));
+		for (int d = 0; d < gone.Count(); d++) s_Dead.Remove(gone[d]);
+		gone.Clear();
+		for (int e = 0; e < s_Corpses.Count(); e++) if (!s_Corpses.GetElement(e)) gone.Insert(s_Corpses.GetKey(e));
+		for (int f = 0; f < gone.Count(); f++) s_Corpses.Remove(gone[f]);
 	}
 	// every sickness gone for good (as the game's ResetPlayer): the stomach emptied (contaminated food or water would
 	// infect again), the agents removed, the disease modifiers off (the always-on ones come back by themselves) and
@@ -897,14 +934,19 @@ class DZAT_Bridge
 		ProcessCommands(players);
 		RunPending(players);
 		s_ScanAcc += 1.5;
-		if (!s_Swept || s_ScanAcc >= 6)
+		s_Phase = (s_Phase + 1) % 2;
+		if (!s_Swept)
 		{
 			s_ScanAcc = 0;
 			ScanCell();
 		}
-		s_Phase = (s_Phase + 1) % 2;
 		if (s_Phase == 0)
 		{
+			if (s_Swept && s_ScanAcc >= 6)
+			{
+				s_ScanAcc = 0;
+				ScanCell();
+			}
 			WriteWorld();
 			if (s_RespawnAt.Count() > 0)
 			{
@@ -939,8 +981,15 @@ class DZAT_Bridge
 			else
 			{
 				if (s_Dead.Contains(id)) s_Dead.Remove(id);
-				Snapshot(p, id, false);
+				if ((i % 2) == s_SnapRound) Snapshot(p, id, false);
 			}
+		}
+		s_SnapRound = (s_SnapRound + 1) % 2;
+		s_PruneAcc++;
+		if (s_PruneAcc >= 40)
+		{
+			s_PruneAcc = 0;
+			Prune(players);
 		}
 	}
 }
