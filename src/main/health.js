@@ -1,6 +1,9 @@
 'use strict';
-// Server health: CPU %, memory, server FPS (from the RPT) and player count, sampled while the server runs,
-// aggregated per minute, kept for 24 h and persisted so the Dashboard graphs survive a restart of the tool.
+// Server health: CPU %, memory, server FPS and player count, sampled every 5 s while the server runs. The last
+// 10 minutes are kept sample by sample for the live view; minute averages are kept for 24 h and persisted so the
+// Dashboard graphs survive a restart of the tool. FPS and the player count come from the bridge script's players.txt
+// when it runs (bridge v8 counts its own frames); otherwise FPS falls back to the RPT's "Average server FPS" and the
+// player count to RCon.
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -13,7 +16,9 @@ const alerts = require('./alerts');
 let emitRef = () => {};
 let timer = null;
 let minutes = []; // [{t, cpu, ram, fps, players, n}] one per minute, newest last
-let current = { at: null, cpu: null, ramMB: null, fps: null, players: null, pid: null };
+const SAMPLE_MS = 5000, RECENT_MS = 10 * 60000;
+let recent = []; // [{t, cpu, ram, fps, players}] one per sample for the last 10 minutes
+let current = { at: null, cpu: null, ramMB: null, fps: null, fpsSource: null, players: null, pid: null };
 let lastCpu = null; // { pid, cpuSeconds, at }
 let lastPlayersAt = 0, lastPlayers = null;
 let lowFpsSince = null;
@@ -55,7 +60,7 @@ function latestFps() {
 
 async function sample() {
   const st = server.status();
-  if (!st.running) { if (current.pid) { current = { at: Date.now(), cpu: null, ramMB: null, fps: null, players: null, pid: null }; emitRef('health:sample', current); save(); } lastCpu = null; lowFpsSince = null; return; }
+  if (!st.running) { if (current.pid) { current = { at: Date.now(), cpu: null, ramMB: null, fps: null, fpsSource: null, players: null, pid: null }; emitRef('health:sample', current); save(); } lastCpu = null; lowFpsSince = null; return; }
   const stats = await processStats(st.pid);
   let cpu = null, ramMB = null;
   if (stats) {
@@ -67,10 +72,21 @@ async function sample() {
     }
     lastCpu = { pid: st.pid, cpuSeconds: stats.cpuSeconds, at: now };
   }
-  const fps = latestFps();
-  if (rcon.status().connected && Date.now() - lastPlayersAt > 20000) { try { lastPlayers = (await rcon.players()).players.length; } catch { lastPlayers = null; } lastPlayersAt = Date.now(); }
-  const players = rcon.status().connected ? lastPlayers : null;
-  current = { at: Date.now(), cpu, ramMB, fps, players, pid: st.pid };
+  // the bridge knows the frame rate and who is online right now; the RPT and RCon are the fallbacks
+  let live = null; try { live = require('./live').players(); } catch { live = null; }
+  let fps = null, fpsSource = null, players = null;
+  if (live && live.available) {
+    players = live.players.length;
+    if (live.fps !== null && live.fps !== undefined) { fps = live.fps; fpsSource = 'bridge'; }
+  }
+  if (fps === null) { fps = latestFps(); fpsSource = fps === null ? null : 'rpt'; }
+  if (players === null) {
+    if (rcon.status().connected && Date.now() - lastPlayersAt > 20000) { try { lastPlayers = (await rcon.players()).players.length; } catch { lastPlayers = null; } lastPlayersAt = Date.now(); }
+    players = rcon.status().connected ? lastPlayers : null;
+  }
+  current = { at: Date.now(), cpu, ramMB, fps, fpsSource, players, pid: st.pid };
+  recent.push({ t: current.at, cpu, ram: ramMB, fps, players });
+  const old = Date.now() - RECENT_MS; while (recent.length && recent[0].t < old) recent.shift();
   emitRef('health:sample', current);
   // Minute buckets (average cpu/ram/fps, max players)
   const t = Math.floor(Date.now() / 60000) * 60000;
@@ -86,8 +102,10 @@ async function sample() {
   if (ramMB !== null && ramMB > th.ramAboveMB) alerts.alert('high-ram', `Server memory is ${(ramMB / 1024).toFixed(1)} GB`, `Above the ${(th.ramAboveMB / 1024).toFixed(1)} GB threshold. A restart is usually the cure.`);
 }
 
+// 'live' (or anything up to 10 minutes) returns the per-sample points; longer ranges the minute averages
 function history(rangeMinutes = 180) {
-  const cutoff = Date.now() - rangeMinutes * 60000;
+  if (rangeMinutes === 'live' || Number(rangeMinutes) <= 10) return recent.slice();
+  const cutoff = Date.now() - Number(rangeMinutes) * 60000;
   return minutes.filter(m => m.t >= cutoff);
 }
 
@@ -95,7 +113,7 @@ function init(emit) {
   emitRef = emit;
   load();
   clearInterval(timer);
-  timer = setInterval(() => { if (busy) return; busy = true; sample().catch(() => {}).finally(() => { busy = false; }); }, 10000);
+  timer = setInterval(() => { if (busy) return; busy = true; sample().catch(() => {}).finally(() => { busy = false; }); }, SAMPLE_MS);
 }
 
 module.exports = { init, current: () => current, history, sample };

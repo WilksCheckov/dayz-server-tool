@@ -1,12 +1,10 @@
 class DZAT_Bridge
 {
-	static float s_Acc = 0;
 	static float s_PosAcc = 0;
 	static bool s_DirReady = false;
 	// players an admin made invulnerable (by identity id); re-applied every tick so it survives a reconnect
 	static ref map<string, int> s_God = new map<string, int>();
-	static ref map<string, string> s_Last = new map<string, string>();
-	static ref map<string, int> s_Dead = new map<string, int>();
+		static ref map<string, int> s_Dead = new map<string, int>();
 	// players an admin froze or hid (by identity id), re-applied every tick so it survives a reconnect
 	static ref map<string, int> s_Frozen = new map<string, int>();
 	static ref map<string, int> s_Invisible = new map<string, int>();
@@ -15,7 +13,7 @@ class DZAT_Bridge
 	// the body of each player who died this session (by identity id), so a refund can remove it with its gear
 	static ref map<string, PlayerBase> s_Corpses = new map<string, PlayerBase>();
 	static const string DIR = "$profile:DayZAdminTools";
-	// vehicles and flags for the map: found by sweeping the world one cell per tick (4 x 4 cells, a full sweep every 24 s)
+	// vehicles and flags for the map: found by sweeping the world one cell at a time (4 x 4 cells; the first sweep takes 24 s)
 	// plus whatever a player is driving; a deleted entity turns null and is dropped. Ids: the engine's persistent id, else t<n>.
 	static const float WORLD = __DZAT_WORLD__;
 	static ref array<EntityAI> s_Vehicles = new array<EntityAI>();
@@ -23,6 +21,19 @@ class DZAT_Bridge
 	static ref array<EntityAI> s_Flags = new array<EntityAI>();
 	static int s_Cell = 0;
 	static int s_VehSeq = 0;
+	// the first sweep runs one cell per tick; after it a cell every 6 s (a full sweep every 96 s), since vehicles are
+	// also picked up from whoever drives them and new ones are rare
+	static bool s_Swept = false;
+	static float s_ScanAcc = 0;
+	// server frame rate: frames counted between two players.txt writes
+	static int s_Frames = 0;
+	static int s_Fps = 0;
+	// the 3 s work alternates between two phases so vehicles/flags and gear snapshots never land in one frame
+	static int s_Phase = 0;
+	// one gear signature per player: the snapshot JSON is only built when the inventory changed
+	static ref map<string, int> s_Sig = new map<string, int>();
+	// admin commands wait here and run one per tick, so a burst of commands never stalls one frame
+	static ref array<string> s_Pending = new array<string>();
 
 	static string Esc(string s)
 	{
@@ -62,12 +73,12 @@ class DZAT_Bridge
 		return s;
 	}
 	// Live positions for the map: rewritten every 1.5 s, one line per player, framed by #begin / #end
-	// id|steam|name|x|y|z|heading|health01|blood|alive|vehicle|god|frozen|invisible
+	// header #begin|stamp|server fps; id|steam|name|x|y|z|heading|health01|blood|alive|vehicle|god|frozen|invisible
 	static void WritePlayers(array<Man> players)
 	{
 		FileHandle fh = OpenFile(DIR + "/players.txt", FileMode.WRITE);
 		if (fh == 0) return;
-		FPrintln(fh, "#begin|" + Stamp());
+		FPrintln(fh, "#begin|" + Stamp() + "|" + s_Fps.ToString());
 		for (int i = 0; i < players.Count(); i++)
 		{
 			PlayerBase p = PlayerBase.Cast(players[i]);
@@ -123,6 +134,7 @@ class DZAT_Bridge
 		int cx = s_Cell % 4;
 		int cz = s_Cell / 4;
 		s_Cell = (s_Cell + 1) % 16;
+		if (s_Cell == 0) s_Swept = true;
 		vector centre = Vector((cx + 0.5) * cs, 0, (cz + 0.5) * cs);
 		array<Object> objs = new array<Object>();
 		array<CargoBase> proxies = new array<CargoBase>();
@@ -334,71 +346,71 @@ class DZAT_Bridge
 	}
 	// Engine-id dupe check: the same persistent id carried by two online players at once is a copy
 	static ref map<string, float> s_EngineReported = new map<string, float>();
-	static void CheckEngineIds(array<Man> players)
-	{
-		map<string, string> seen = new map<string, string>();
-		map<string, string> seenClass = new map<string, string>();
-		for (int i = 0; i < players.Count(); i++)
-		{
-			PlayerBase p = PlayerBase.Cast(players[i]);
-			if (!p || !p.GetIdentity()) continue;
-			string holder = "player:" + p.GetIdentity().GetId() + ":" + Esc(p.GetIdentity().GetName());
-			array<EntityAI> items = new array<EntityAI>();
-			p.GetInventory().EnumerateInventory(InventoryTraversalType.PREORDER, items);
-			for (int j = 0; j < items.Count(); j++)
-			{
-				EntityAI e = items[j];
-				if (!e || e == p) continue;
-				string key = EngineId(e);
-				if (key == "") continue;
-				if (seen.Contains(key) && seen.Get(key) != holder)
-				{
-					float now = GetGame().GetTickTime();
-					if (!s_EngineReported.Contains(key) || now - s_EngineReported.Get(key) >= 600)
-					{
-						s_EngineReported.Set(key, now);
-						Append(DIR + "/dupes.log", Stamp() + "|engine|" + key + "|" + e.GetType() + "|" + seen.Get(key) + "|" + holder);
-					}
-				}
-				else
-				{
-					seen.Set(key, holder);
-					seenClass.Set(key, e.GetType());
-				}
-			}
-		}
-	}
-	static string GearJson(PlayerBase p)
+	static ref map<string, string> s_Seen = new map<string, string>();
+	// One walk of a player's inventory does three jobs: the engine-id dupe check against the other players walked in
+	// this round, a cheap signature of the gear, and (only when the signature changed or the player died) the JSON
+	// snapshot for gear.log.
+	static void Snapshot(PlayerBase p, string id, bool dead)
 	{
 		array<EntityAI> items = new array<EntityAI>();
 		p.GetInventory().EnumerateInventory(InventoryTraversalType.PREORDER, items);
-		string buf = "";
+		string holder = "player:" + id + ":" + Esc(p.GetIdentity().GetName());
+		int sig = items.Count();
 		for (int i = 0; i < items.Count(); i++)
 		{
 			EntityAI e = items[i];
 			if (!e || e == p) continue;
+			int b1, b2, b3, b4;
+			e.GetPersistentID(b1, b2, b3, b4);
+			string cls = e.GetType();
+			sig = sig * 31 + cls.Hash();
+			sig = sig * 31 + b1 + b2 + b3 + b4;
+			ItemBase ib = ItemBase.Cast(e);
+			int qv = 0;
+			if (ib && ib.HasQuantity()) qv = ib.GetQuantity() * 10;
+			Magazine mag = Magazine.Cast(e);
+			if (mag) qv = qv + mag.GetAmmoCount();
+			int hv = e.GetHealth01("", "") * 100;
+			sig = sig + qv + hv;
+			if (b1 == 0 && b2 == 0 && b3 == 0 && b4 == 0) continue;
+			string key = b1.ToString() + "-" + b2.ToString() + "-" + b3.ToString() + "-" + b4.ToString();
+			if (s_Seen.Contains(key) && s_Seen.Get(key) != holder)
+			{
+				float now = GetGame().GetTickTime();
+				if (!s_EngineReported.Contains(key) || now - s_EngineReported.Get(key) >= 600)
+				{
+					s_EngineReported.Set(key, now);
+					Append(DIR + "/dupes.log", Stamp() + "|engine|" + key + "|" + e.GetType() + "|" + s_Seen.Get(key) + "|" + holder);
+				}
+			}
+			else
+			{
+				s_Seen.Set(key, holder);
+			}
+		}
+		if (!dead && s_Sig.Contains(id) && s_Sig.Get(id) == sig) return;
+		s_Sig.Set(id, sig);
+		string buf = "";
+		for (int k = 0; k < items.Count(); k++)
+		{
+			EntityAI it = items[k];
+			if (!it || it == p) continue;
 			string parent = "";
-			EntityAI par = e.GetHierarchyParent();
+			EntityAI par = it.GetHierarchyParent();
 			if (par && par != p) parent = par.GetType();
 			float q = -1;
-			ItemBase ib = ItemBase.Cast(e);
-			if (ib && ib.HasQuantity()) q = ib.GetQuantity();
-			Magazine mag = Magazine.Cast(e);
-			if (mag) q = mag.GetAmmoCount();
+			ItemBase ib2 = ItemBase.Cast(it);
+			if (ib2 && ib2.HasQuantity()) q = ib2.GetQuantity();
+			Magazine mag2 = Magazine.Cast(it);
+			if (mag2) q = mag2.GetAmmoCount();
 			if (buf != "") buf = buf + ",";
-			string one = "{\"c\":\"" + Esc(e.GetType()) + "\",\"p\":\"" + Esc(parent) + "\"";
-			one = one + ",\"e\":\"" + EngineId(e) + "\"";
+			string one = "{\"c\":\"" + Esc(it.GetType()) + "\",\"p\":\"" + Esc(parent) + "\"";
+			one = one + ",\"e\":\"" + EngineId(it) + "\"";
 			one = one + ",\"q\":" + q.ToString();
-			one = one + ",\"h\":" + e.GetHealth01("", "").ToString() + "}";
+			one = one + ",\"h\":" + it.GetHealth01("", "").ToString() + "}";
 			buf = buf + one;
 		}
-		return "[" + buf + "]";
-	}
-	static void Snapshot(PlayerBase p, string id, bool dead)
-	{
-		string gear = GearJson(p);
-		if (!dead && s_Last.Contains(id) && s_Last.Get(id) == gear) return;
-		s_Last.Set(id, gear);
+		string gear = "[" + buf + "]";
 		string steam = p.GetIdentity().GetPlainId();
 		string name = Esc(p.GetIdentity().GetName());
 		vector pos = p.GetPosition();
@@ -873,15 +885,26 @@ class DZAT_Bridge
 		}
 		CloseFile(fh);
 		DeleteFile(cmdPath);
-		for (int i = 0; i < lines.Count(); i++) RunCommand(players, lines[i]);
+		for (int i = 0; i < lines.Count(); i++) s_Pending.Insert(lines[i]);
+	}
+	// one queued command per tick
+	static void RunPending(array<Man> players)
+	{
+		if (s_Pending.Count() == 0) return;
+		string ln = s_Pending[0];
+		s_Pending.RemoveOrdered(0);
+		RunCommand(players, ln);
 	}
 	static void Tick(float dt)
 	{
 		if (!GetGame().IsServer()) return;
-		s_Acc += dt;
 		s_PosAcc += dt;
-		// positions and admin commands every 1.5 s; gear snapshots and the dupe check every 3 s
+		s_Frames++;
+		// positions and one admin command every 1.5 s; vehicles/flags and gear snapshots on alternate 1.5 s ticks
 		if (s_PosAcc < 1.5) return;
+		float fpsf = s_Frames / s_PosAcc;
+		s_Fps = fpsf;
+		s_Frames = 0;
 		s_PosAcc = 0;
 		if (!s_DirReady)
 		{
@@ -892,24 +915,34 @@ class DZAT_Bridge
 		GetGame().GetPlayers(players);
 		WritePlayers(players);
 		ProcessCommands(players);
-		ScanCell();
-		if (s_Acc < 3) return;
-		s_Acc = 0;
-		WriteWorld();
-		if (s_RespawnAt.Count() > 0)
+		RunPending(players);
+		s_ScanAcc += 1.5;
+		if (!s_Swept || s_ScanAcc >= 6)
 		{
-			array<string> doneIds = new array<string>();
-			float tnow = GetGame().GetTickTime();
-			for (int ri = 0; ri < s_RespawnAt.Count(); ri++)
-			{
-				if (tnow - s_RespawnAt.GetElement(ri) >= 2.0) doneIds.Insert(s_RespawnAt.GetKey(ri));
-			}
-			for (int di = 0; di < doneIds.Count(); di++)
-			{
-				DeleteCorpse(doneIds[di], "-", "-");
-				s_RespawnAt.Remove(doneIds[di]);
-			}
+			s_ScanAcc = 0;
+			ScanCell();
 		}
+		s_Phase = (s_Phase + 1) % 2;
+		if (s_Phase == 0)
+		{
+			WriteWorld();
+			if (s_RespawnAt.Count() > 0)
+			{
+				array<string> doneIds = new array<string>();
+				float tnow = GetGame().GetTickTime();
+				for (int ri = 0; ri < s_RespawnAt.Count(); ri++)
+				{
+					if (tnow - s_RespawnAt.GetElement(ri) >= 2.0) doneIds.Insert(s_RespawnAt.GetKey(ri));
+				}
+				for (int di = 0; di < doneIds.Count(); di++)
+				{
+					DeleteCorpse(doneIds[di], "-", "-");
+					s_RespawnAt.Remove(doneIds[di]);
+				}
+			}
+			return;
+		}
+		s_Seen.Clear();
 		for (int i = 0; i < players.Count(); i++)
 		{
 			PlayerBase p = PlayerBase.Cast(players[i]);
@@ -930,6 +963,5 @@ class DZAT_Bridge
 				Snapshot(p, id, false);
 			}
 		}
-		CheckEngineIds(players);
 	}
 }

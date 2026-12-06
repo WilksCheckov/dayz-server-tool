@@ -24,12 +24,15 @@ function players() {
   const text = fs.readFileSync(file(), 'utf8');
   if (!text.startsWith('#begin') || !/\n#end\s*$/.test(text)) return last ? last.data : { available: false, reason: 'Reading…', players: [] }; // caught mid-write
   const out = [];
+  // header: #begin|stamp|server fps (bridge v8+)
+  const head = text.split(/\r?\n/)[0].split('|');
+  const fps = head.length > 2 && head[2] !== '' && !isNaN(Number(head[2])) ? Number(head[2]) : null;
   for (const l of text.split(/\r?\n/)) {
     if (!l || l[0] === '#') continue;
     const f = l.split('|'); if (f.length < 12) continue;
     out.push({ id: f[0], steam: f[1], name: f[2], x: +f[3], y: +f[4], z: +f[5], heading: +f[6], health: +f[7], blood: +f[8], alive: f[9] === 'true', vehicle: f[10] === '-' ? null : f[10], god: f[11] === 'true', frozen: f[12] === 'true', invisible: f[13] === 'true' });
   }
-  const data = { available: true, at: st.mtimeMs, players: out };
+  const data = { available: true, at: st.mtimeMs, fps, players: out };
   last = { mtime: st.mtimeMs, data };
   return data;
 }

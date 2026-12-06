@@ -1426,16 +1426,20 @@ function drawSpark(id, values, { max = null, color = '#4f8cff' } = {}) {
   const y = v => H - 2 - ((v - lo) / (hi - lo)) * (H - 4);
   ctx.beginPath(); let started = false;
   vals.forEach((v, i) => { if (v === null) { started = false; return; } if (!started) { ctx.moveTo(x(i), y(v)); started = true; } else ctx.lineTo(x(i), y(v)); });
+  if (present.length === 1) { const i = vals.findIndex(v => v !== null); ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x(i), y(vals[i]), 2.5, 0, Math.PI * 2); ctx.fill(); return; }
   ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.lineTo(x(vals.length - 1), H); ctx.lineTo(x(0), H); ctx.closePath();
   ctx.fillStyle = color + '22'; ctx.fill();
 }
 async function refreshHealth() {
-  const range = Number($('healthRange').value) || 180;
-  const hist = await ipc.invoke('health:history', range);
+  const live = $('healthRange').value === 'live';
+  const range = live ? 'live' : (Number($('healthRange').value) || 180);
+  let hist = await ipc.invoke('health:history', range);
   const cur = await ipc.invoke('health:current');
   // bucket to ~120 points so the canvas stays readable
   const step = Math.max(1, Math.ceil(hist.length / 120));
+  // the live view keeps every 5 s sample of the last 10 minutes on a fixed time axis, so the line moves as it fills
+  if (live) { const slots = 120, now = Date.now(); const grid = new Array(slots).fill(null); for (const m of hist) { const i = slots - 1 - Math.floor((now - m.t) / 5000); if (i >= 0 && i < slots && !grid[i]) grid[i] = m; } hist = grid.map(m => m || { cpu: null, ram: null, fps: null, players: null }); }
   const pick = k => { const out = []; for (let i = 0; i < hist.length; i += step) { const slice = hist.slice(i, i + step).map(m => m[k]).filter(v => v !== null && v !== undefined); out.push(slice.length ? Math.round(slice.reduce((x, y) => x + y, 0) / slice.length) : null); } return out; };
   drawSpark('sparkCpu', pick('cpu'), { max: 100, color: '#4f8cff' });
   drawSpark('sparkRam', pick('ram'), { color: '#8a5cff' });
@@ -1446,6 +1450,7 @@ async function refreshHealth() {
   $('valFps').textContent = cur.fps === null || cur.fps === undefined ? '—' : String(cur.fps);
   $('valPlayers').textContent = cur.players === null || cur.players === undefined ? '—' : String(cur.players);
 }
+  $('valFps').title = cur.fpsSource === 'bridge' ? 'Server frame rate counted by the bridge script' : cur.fpsSource === 'rpt' ? 'Average server FPS from the server log (the bridge script reports it live once installed)' : 'No FPS yet: install the bridge script on the Death log page or wait for the server log';
 $('healthRange').onchange = () => refreshHealth();
 ipc.on('health:sample', () => { if (document.querySelector('#page-dashboard.active')) refreshHealth(); });
 async function refreshAlertList() {

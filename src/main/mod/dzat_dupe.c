@@ -3,7 +3,7 @@
 // items sharing one ID the moment the copy appears and writes it to $profile:DayZAdminTools/dupes.log.
 class DZAT_Dupe
 {
-	static const int VERSION = 3;
+	static const int VERSION = 4;
 	static ref array<EntityAI> s_Vehicles = new array<EntityAI>();
 	static int s_ExportEvery = 5;
 	static int s_ScanCount = 0;
@@ -171,9 +171,15 @@ class DZAT_Dupe
 		if (s_ScanCount == 2 || s_ScanCount % s_ExportEvery == 0) ExportLoot();
 	}
 	// Writes loot.txt: one line per item not carried by a player ("class|x|z|container class or -"), framed by
-	// #begin and #end lines so the tool never reads a half-written file.
+	// #begin and #end lines so the tool never reads a half-written file. The world can hold 100k+ items, so the
+	// export runs in slices of EXPORT_SLICE registry entries 100 ms apart instead of stalling one frame.
+	static const int EXPORT_SLICE = 500;
+	static FileHandle s_ExportFh;
+	static int s_ExportIdx = 0;
+	static int s_ExportN = 0;
 	static void ExportLoot()
 	{
+		if (s_ExportFh != 0) return;
 		if (!s_DirReady)
 		{
 			MakeDirectory(DIR);
@@ -182,12 +188,22 @@ class DZAT_Dupe
 		FileHandle fh = OpenFile(DIR + "/loot.txt", FileMode.WRITE);
 		if (fh == 0) return;
 		FPrintln(fh, "#begin|" + Stamp() + "|v" + VERSION.ToString());
-		int n = 0;
+		s_ExportFh = fh;
+		s_ExportIdx = 0;
+		s_ExportN = 0;
+		ExportStep();
+	}
+	static void ExportStep()
+	{
+		FileHandle fh = s_ExportFh;
+		if (fh == 0) return;
 		string chunk = "";
 		int inChunk = 0;
-		for (int i = 0; i < s_ByUid.Count(); i++)
+		int stop = s_ExportIdx + EXPORT_SLICE;
+		while (s_ExportIdx < stop && s_ExportIdx < s_ByUid.Count())
 		{
-			array<EntityAI> list = s_ByUid.GetElement(i);
+			array<EntityAI> list = s_ByUid.GetElement(s_ExportIdx);
+			s_ExportIdx++;
 			for (int j = 0; j < list.Count(); j++)
 			{
 				EntityAI e = list[j];
@@ -204,7 +220,7 @@ class DZAT_Dupe
 				if (inChunk > 0) chunk = chunk + "\n";
 				chunk = chunk + line;
 				inChunk++;
-				n++;
+				s_ExportN++;
 				if (inChunk >= 100)
 				{
 					FPrintln(fh, chunk);
@@ -214,6 +230,11 @@ class DZAT_Dupe
 			}
 		}
 		if (inChunk > 0) FPrintln(fh, chunk);
+		if (s_ExportIdx < s_ByUid.Count())
+		{
+			GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(ExportStep, 100, false);
+			return;
+		}
 		// vehicles: "#veh|class|x|z|health 0-1"
 		for (int v = s_Vehicles.Count() - 1; v >= 0; v--)
 		{
@@ -226,8 +247,9 @@ class DZAT_Dupe
 			vector cp = car.GetPosition();
 			FPrintln(fh, "#veh|" + car.GetType() + "|" + Math.Round(cp[0]).ToString() + "|" + Math.Round(cp[2]).ToString() + "|" + car.GetHealth01("", "").ToString());
 		}
-		FPrintln(fh, "#end|" + n.ToString());
+		FPrintln(fh, "#end|" + s_ExportN.ToString());
 		CloseFile(fh);
+		s_ExportFh = null;
 	}
 }
 

@@ -299,7 +299,7 @@ handle('mods:addMany', async (ids, opts) => {
 
 // Health, alerts, crash reports
 handle('health:current', () => health.current());
-handle('health:history', (minutes) => health.history(minutes || 180));
+handle('health:history', (minutes) => health.history(minutes === 'live' ? 'live' : (minutes || 180)));
 handle('alerts:config', () => alerts.cfg());
 handle('alerts:recent', () => alerts.recent());
 handle('alerts:test', () => alerts.alert('test', 'Test alert from DayZ Admin Tools', 'If you can read this, alerts are wired up.', { force: true }));

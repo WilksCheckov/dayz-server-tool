@@ -10,7 +10,7 @@ const { app } = require('electron');
 const settings = require('./settings');
 
 const MOD_FOLDER = '@DayZAdminTools';
-const MOD_VERSION = 3;
+const MOD_VERSION = 4;
 let db = null, saveTimer = null, emitRef = () => {};
 const file = () => path.join(app.getPath('userData'), 'anticheat.json');
 function load() { if (db) return db; db = jsonstore.readOr(file(), null); db = { dupes: [], nextId: 1, log: { offset: 0, rest: '' }, lastStats: null, ...(db || {}) }; return db; }
