@@ -17,12 +17,12 @@ function player(key, name) { const d = load(); if (!d.players[key]) d.players[ke
 // Thresholds (settings.combatFlags) and what they catch. None of this is proof; it points an admin at a replay or a closer look.
 function flagCfg() { try { return { headshotRate: 0.55, minHitsForRate: 25, longHeadshotM: 400, extremeKillM: 900, burstHits: 4, burstWindowMs: 1500, killBurst: 3, killBurstMs: 10000, speedMps: 80, alertScore: 3, relogCount: 4, relogWindowMs: 600000, combatLogSec: 20, ...(require('./settings').load().combatFlags || {}) }; } catch { return { headshotRate: 0.55, minHitsForRate: 25, longHeadshotM: 400, extremeKillM: 900, burstHits: 4, burstWindowMs: 1500, killBurst: 3, killBurstMs: 10000, speedMps: 80, alertScore: 3, relogCount: 4, relogWindowMs: 600000, combatLogSec: 20 }; }
 }
-const FLAG_WEIGHT = { 'duplicate item': 4, 'headshot rate': 2, 'long-range headshot': 2, 'multi-target burst': 3, 'impossible movement': 3, 'teleport without admin action': 3, 'extreme-range kill': 1, 'kill burst': 2, 'rapid relogs': 3, 'combat logging': 1, 'BattlEye kick': 4, 'high ping': 1, 'ping spikes': 2, 'lag switch': 3 };
+const FLAG_WEIGHT = { 'headshot rate': 2, 'long-range headshot': 2, 'multi-target burst': 3, 'impossible movement': 3, 'teleport without admin action': 3, 'extreme-range kill': 1, 'kill burst': 2, 'rapid relogs': 3, 'combat logging': 1, 'BattlEye kick': 4, 'high ping': 1, 'ping spikes': 2, 'lag switch': 3 };
 // DRP_Admin sends each flag's weight from its anticheat.json (an admin may change them there); the last one seen wins.
 function weightOf(r) { return load().weights[r] ?? FLAG_WEIGHT[r] ?? 1; }
 // The checks DRP_Admin runs in game ("ac" in its mod_start), by the reason they flag: while the game reports one, the
 // app's own copy of it stays quiet, so nothing is flagged twice.
-const GAME_CHECK = { 'impossible movement': 'move.speed', 'teleport without admin action': 'move.teleport', 'headshot rate': 'combat.headshotRate', 'long-range headshot': 'combat.longHeadshot', 'multi-target burst': 'combat.burst', 'kill burst': 'combat.killBurst', 'extreme-range kill': 'combat.extremeKill', 'rapid relogs': 'session.relog', 'combat logging': 'session.combatLog', 'high ping': 'net.highPing', 'ping spikes': 'net.spikes', 'lag switch': 'net.lagSwitch', 'duplicate item': 'items.dupe' };
+const GAME_CHECK = { 'impossible movement': 'move.speed', 'teleport without admin action': 'move.teleport', 'headshot rate': 'combat.headshotRate', 'long-range headshot': 'combat.longHeadshot', 'multi-target burst': 'combat.burst', 'kill burst': 'combat.killBurst', 'extreme-range kill': 'combat.extremeKill', 'rapid relogs': 'session.relog', 'combat logging': 'session.combatLog', 'high ping': 'net.highPing', 'ping spikes': 'net.spikes', 'lag switch': 'net.lagSwitch' };
 function gameDoes(reason) { const id = GAME_CHECK[reason]; if (!id) return false; try { return require('./drpadmin').gameChecks().has(id); } catch { return false; } }
 // flagEvents rows: [ts, reason, detail, game flag id or null, dismissed, game check id or null]
 function recount(p) {
@@ -146,7 +146,7 @@ function overview() {
 }
 // BattlEye kick lines from the RPT / server console, e.g. "Player Bob kicked by BattlEye: Script Restriction #58"
 const BE_RE = /BattlEye[^:]*:\s*(Script Restriction #\d+|Game Restriction #\d+|Global Ban|Admin Ban|Corrupted Memory #\d+|Corrupted Data #\d+|Bad Player Name|Client not responding|Invalid GUID|Failed to update|Query Timeout)/i;
-// a flag raised by another module (anti-dupe): same scoring, history and alerting as the combat rules
+// a flag raised by another module (DRP_Admin, BattlEye kicks): same scoring, history and alerting as the combat rules
 // extra (DRP_Admin flags): weight = what the flag counts, score = the player's score in game with it
 function flagExternal(key, name, reason, detail, ts = Date.now(), extra = {}) {
   const p = player(key, name);

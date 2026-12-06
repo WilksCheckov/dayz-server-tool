@@ -171,7 +171,7 @@ function history(t, all) {
   if (p && p.note) out.push(`note: ${p.note}`);
   return out.join(' · ');
 }
-// suspicious-activity flags (dupes included) in the last 24 h
+// suspicious-activity flags in the last 24 h
 function alerts(t) {
   const g = t.game || {};
   let c = null; try { c = require('./combat').forPlayer(g.guid) || require('./combat').forPlayer(g.name); } catch { /* no combat data */ }

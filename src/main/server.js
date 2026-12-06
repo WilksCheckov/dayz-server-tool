@@ -205,7 +205,7 @@ function start() {
   try { require('./rcon').ensureConfigured(); } catch (e) { emitRef('console', { source: 'rcon', line: 'RCon auto-configuration failed: ' + e.message }); }
   try { require('./drpadmin').ensure(); } catch (e) { emitRef('console', { source: 'drpadmin', line: 'DRP_Admin mod: ' + e.message }); }
   // the anti-dupe PBO of versions before 0.1.79 is taken out of @DayZAdminTools (the folder itself stays while the DRP_Admin PBO is in it)
-  try { require('./anticheat').pruneModDir(); } catch { /* ignore */ }
+  try { require('./modfolder').pruneModDir(); } catch { /* ignore */ }
   try { require('./deathlog').ensureBridge(); } catch (e) { emitRef('console', { source: 'deathlog', line: 'Bridge script: ' + e.message }); }
   fs.mkdirSync(p.profilesDir, { recursive: true });
   clearTimeout(restartTimer); restartTimer = null;

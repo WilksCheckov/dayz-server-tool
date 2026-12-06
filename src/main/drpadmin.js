@@ -1,6 +1,6 @@
 'use strict';
 // DRP_Admin server mod: the in-game companion of the tool. Built by the tool into @DayZAdminTools (loaded with
-// -serverMod, next to the anti-dupe PBO) from src/main/drpadmin plus bridge.c, so the admin actions are the bridge's
+// -serverMod) from src/main/drpadmin plus bridge.c, so the admin actions are the bridge's
 // own code and the command channel (commands.txt / results.log / players.txt ...) is unchanged. While it is on, the
 // bridge is not written into init.c (both would run every command). It adds hooks a mission script cannot have and
 // writes them to events.jsonl: connects, disconnects, hits and kills on players, base building, placing, vehicles.
@@ -94,8 +94,8 @@ function install() {
   const dir = modDir();
   fs.mkdirSync(path.join(dir, 'addons'), { recursive: true });
   const src = sources();
-  require('./anticheat').writePbo(path.join(dir, 'addons', PBO), PREFIX, src.map(f => ({ name: f.name, data: Buffer.from(f.text) })));
-  require('./anticheat').writeModCpp(dir);
+  require('./modfolder').writePbo(path.join(dir, 'addons', PBO), PREFIX, src.map(f => ({ name: f.name, data: Buffer.from(f.text) })));
+  require('./modfolder').writeModCpp(dir);
   fs.writeFileSync(path.join(dir, 'drp_admin.txt'), buildHash(src));
   emitRef('console', { source: 'drpadmin', line: `DRP_Admin server mod written to ${dir}. It loads at the next server start.` });
   return status();
@@ -103,7 +103,7 @@ function install() {
 function remove() {
   const dir = modDir();
   for (const f of [path.join(dir, 'addons', PBO), path.join(dir, 'drp_admin.txt')]) { try { fs.unlinkSync(f); } catch { /* not there */ } }
-  require('./anticheat').pruneModDir();
+  require('./modfolder').pruneModDir();
   return status();
 }
 function setEnabled(on) {

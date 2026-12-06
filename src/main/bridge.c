@@ -344,17 +344,12 @@ class DZAT_Bridge
 		if (b1 == 0 && b2 == 0 && b3 == 0 && b4 == 0) return "";
 		return b1.ToString() + "-" + b2.ToString() + "-" + b3.ToString() + "-" + b4.ToString();
 	}
-	// Engine-id dupe check: the same persistent id carried by two online players at once is a copy
-	static ref map<string, float> s_EngineReported = new map<string, float>();
-	static ref map<string, string> s_Seen = new map<string, string>();
-	// One walk of a player's inventory does three jobs: the engine-id dupe check against the other players walked in
-	// this round, a cheap signature of the gear, and (only when the signature changed or the player died) the JSON
-	// snapshot for gear.log.
+	// One walk of a player's inventory does two jobs: a cheap signature of the gear, and (only when the signature
+	// changed or the player died) the JSON snapshot for gear.log.
 	static void Snapshot(PlayerBase p, string id, bool dead)
 	{
 		array<EntityAI> items = new array<EntityAI>();
 		p.GetInventory().EnumerateInventory(InventoryTraversalType.PREORDER, items);
-		string holder = "player:" + id + ":" + Esc(p.GetIdentity().GetName());
 		int sig = items.Count();
 		for (int i = 0; i < items.Count(); i++)
 		{
@@ -372,21 +367,6 @@ class DZAT_Bridge
 			if (mag) qv = qv + mag.GetAmmoCount();
 			int hv = e.GetHealth01("", "") * 100;
 			sig = sig + qv + hv;
-			if (b1 == 0 && b2 == 0 && b3 == 0 && b4 == 0) continue;
-			string key = b1.ToString() + "-" + b2.ToString() + "-" + b3.ToString() + "-" + b4.ToString();
-			if (s_Seen.Contains(key) && s_Seen.Get(key) != holder)
-			{
-				float now = GetGame().GetTickTime();
-				if (!s_EngineReported.Contains(key) || now - s_EngineReported.Get(key) >= 600)
-				{
-					s_EngineReported.Set(key, now);
-					Append(DIR + "/dupes.log", Stamp() + "|engine|" + key + "|" + e.GetType() + "|" + s_Seen.Get(key) + "|" + holder);
-				}
-			}
-			else
-			{
-				s_Seen.Set(key, holder);
-			}
 		}
 		if (!dead && s_Sig.Contains(id) && s_Sig.Get(id) == sig) return;
 		s_Sig.Set(id, sig);
@@ -942,7 +922,6 @@ class DZAT_Bridge
 			}
 			return;
 		}
-		s_Seen.Clear();
 		for (int i = 0; i < players.Count(); i++)
 		{
 			PlayerBase p = PlayerBase.Cast(players[i]);

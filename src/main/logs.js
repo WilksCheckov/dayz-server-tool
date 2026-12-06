@@ -32,7 +32,7 @@ const KINDS = [
   { key: 'crash', label: 'Crash logs and dumps (crash_*.log, .mdmp)', test: n => /^crash.*\.log$/i.test(n) || /\.mdmp$/i.test(n) },
   { key: 'other', label: 'Other .log files in the profiles folder', test: n => /\.log$/i.test(n) && !/^(script|error|crash)/i.test(n) }
 ];
-// Folders that hold data, not logs: never offered. DayZAdminTools holds the gear, dupe and command files this tool reads.
+// Folders that hold data, not logs: never offered. DayZAdminTools holds the gear and command files this tool reads.
 const PROTECTED_DIRS = /^(DayZAdminTools|BattlEye|DataCache|Users|storage_\d+)$/i;
 // Patterns that could match settings or persistence are refused.
 const UNSAFE_PATTERN = /^\*(\.\*)?$|\.(json|xml|cfg|cpp|c|bin|db|pbo|bikey|dll|exe|ini|bak)$/i;

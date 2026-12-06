@@ -1,13 +1,11 @@
 'use strict';
 // DRP_Admin server mod: the PBO is built from bridge.c + the hooks into @DayZAdminTools, takes the bridge's place
-// (init.c is stripped, the death log sees the bridge as present), shares the folder with the anti-dupe PBO without
-// either removing the other, and its events.jsonl is read into the event list.
+// (init.c is stripped, the death log sees the bridge as present), and its events.jsonl is read into the event list.
 const fs = require('fs'); const path = require('path');
 let running = false;
 const t = require('./harness').setup({ name: 'drpadmin', stubs: { './server@drpadmin': { status: () => ({ running }) }, './server@deathlog': { status: () => ({ running: true }) } } });
 const settings = t.settings(); const md = t.mission();
 const da = t.mod('drpadmin'); da.init(t.emit);
-const ac = t.mod('anticheat'); ac.init(t.emit);
 const dl = t.mod('deathlog'); dl.init(t.emit);
 const dir = path.join(settings.paths().serverDir, '@DayZAdminTools');
 const pbo = path.join(dir, 'addons', 'drp_admin_server.pbo');
@@ -103,7 +101,7 @@ cd = t.mod('combat').forPlayer('GD');
 t.ok('clearing a player in game leaves no score', cd.flagScore === 0 && cd.flagHistory.every(h => h.dismissed), JSON.stringify({ s: cd.flagScore }));
 t.ok('the app dismisses its own flags by time and reason', (() => { t.mod('combat').flagExternal('GE', 'Em', 'BattlEye kick', 'Script Restriction #58', 1000); const ok = t.mod('combat').dismissFlag({ key: 'GE', ts: 1000, reason: 'BattlEye kick', note: 'x' }); return ok && t.mod('combat').forPlayer('GE').flagScore === 0; })());
 // the game reports its checks at start: the app's own copy of a reported check stays quiet
-fs.appendFileSync(ev, JSON.stringify({ t: stamp(new Date()), ev: 'mod_start', mod: 'DRP_Admin', version: '0.3.0', protocol: 1, ac: ['move.speed', 'items.dupe'] }) + '\n');
+fs.appendFileSync(ev, JSON.stringify({ t: stamp(new Date()), ev: 'mod_start', mod: 'DRP_Admin', version: '0.3.0', protocol: 1, ac: ['move.speed', 'items.forbidden'] }) + '\n');
 da.ingest();
 t.ok('the game lists its checks', da.gameChecks().has('move.speed'));
 t.mod('combat').flagExternal('GF', 'Fay', 'impossible movement', 'netwatch saw 500 m', Date.now());

@@ -59,7 +59,6 @@ const audit = require('./audit');
 const combat = require('./combat');
 const netwatch = require('./netwatch');
 const deathlog = require('./deathlog');
-const anticheat = require('./anticheat');
 const drpadmin = require('./drpadmin');
 const upnp = require('./upnp');
 const zip = require('./zip');
@@ -166,7 +165,7 @@ function emit(channel, data) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, data);
   discord.notify(channel);
   try { portal.notify(channel, data); } catch { /* ignore */ }
-  if (channel === 'server:status') { refreshTray(); if (data && !data.running) { try { deathlog.housekeeping(); } catch { /* ignore */ } try { anticheat.housekeeping(); } catch { /* ignore */ } try { drpadmin.housekeeping(); } catch { /* ignore */ } rcon.stopAuto(); if (rcon.status().connected) rcon.disconnect(true); } if (data && data.running) { rcon.autoConnectLoop(); servererrors.reset(); ensureFirewall(); setTimeout(() => network.webStacks().then(w => { const vuln = (w.found || []).filter(f => f.vulnerable); if (vuln.length && w.running.length) alerts.alert('web-stack', 'Vulnerable PHP is running on this machine', `${vuln.map(f => `${f.name} PHP ${f.version} (fix: ${f.fixed})`).join(', ')} with ${w.running.join(', ')} running. Stop it or update it; see the Network page.`); }).catch(() => {}), 20000); setTimeout(() => logs.cleanupIfEnabled(emit), 15000); } }
+  if (channel === 'server:status') { refreshTray(); if (data && !data.running) { try { deathlog.housekeeping(); } catch { /* ignore */ } try { drpadmin.housekeeping(); } catch { /* ignore */ } rcon.stopAuto(); if (rcon.status().connected) rcon.disconnect(true); } if (data && data.running) { rcon.autoConnectLoop(); servererrors.reset(); ensureFirewall(); setTimeout(() => network.webStacks().then(w => { const vuln = (w.found || []).filter(f => f.vulnerable); if (vuln.length && w.running.length) alerts.alert('web-stack', 'Vulnerable PHP is running on this machine', `${vuln.map(f => `${f.name} PHP ${f.version} (fix: ${f.fixed})`).join(', ')} with ${w.running.join(', ')} running. Stop it or update it; see the Network page.`); }).catch(() => {}), 20000); setTimeout(() => logs.cleanupIfEnabled(emit), 15000); } }
 }
 
 function createWindow() {
@@ -467,8 +466,6 @@ handle('stats:postSummary', () => stats.postSummaryNow());
 handle('audit:list', (o) => audit.list(o || {}));
 handle('combat:overview', () => combat.overview());
 handle('deathlog:list', (q) => deathlog.list(q || {}).map(r => ({ ...r, tickets: tickets.forDeath(r.id) })));
-handle('anticheat:status', () => anticheat.status());
-handle('anticheat:list', (q) => anticheat.list(q || {}));
 handle('drpadmin:status', () => drpadmin.status());
 handle('drpadmin:setEnabled', (on) => drpadmin.setEnabled(!!on));
 handle('drpadmin:events', (q) => drpadmin.list(q || {}));
@@ -731,7 +728,6 @@ app.whenReady().then(() => {
   timed('audit', () => audit.init(emit));
   timed('combat', () => combat.init(emit));
   timed('deathlog', () => deathlog.init(emit));
-  timed('anticheat', () => anticheat.init(emit));
   timed('drpadmin', () => drpadmin.init(emit));
   timed('gametickets', () => require('./gametickets').init(emit));
   timed('watchlist', () => require('./watchlist').init(emit));

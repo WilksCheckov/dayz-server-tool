@@ -7,7 +7,7 @@ const old = Date.now() - 30 * 86400000, mid = Date.now() - 5 * 86400000;
 const put = (rel, when = old) => { const f = path.join(prof, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'x'.repeat(1000)); fs.utimesSync(f, when / 1000, when / 1000); };
 ['DayZServer_x64_a.RPT', 'DayZServer_x64_b.RPT', 'script_a.log', 'script_b.log', 'crash_a.log', 'x.mdmp', 'whitelist.txt', 'priority.txt'].forEach(f => put(f));
 put('DayZServer_x64_c.RPT', Date.now()); put('script_c.log', mid);
-['EventManagerLog/e1.log', 'EventManagerLog/e2.log', 'EventManagerLog/e3.log', 'DayZAdminTools/gear.log', 'DayZAdminTools/dupes.log', 'ExpansionMod/Logs/ExpLog_1.log', 'ExpansionMod/Logs/ExpLog_2.log', 'ExpansionMod/Settings/Ai.json', 'VPPAdminTools/Logs/a.txt', 'VPPAdminTools/Logs/b.txt', 'VPPAdminTools/Permissions/x.json', 'SomeMod/data.txt', 'SomeMod/run.log', 'SomeMod/run2.log'].forEach(f => put(f));
+['EventManagerLog/e1.log', 'EventManagerLog/e2.log', 'EventManagerLog/e3.log', 'DayZAdminTools/gear.log', 'ExpansionMod/Logs/ExpLog_1.log', 'ExpansionMod/Logs/ExpLog_2.log', 'ExpansionMod/Settings/Ai.json', 'VPPAdminTools/Logs/a.txt', 'VPPAdminTools/Logs/b.txt', 'VPPAdminTools/Permissions/x.json', 'SomeMod/data.txt', 'SomeMod/run.log', 'SomeMod/run2.log'].forEach(f => put(f));
 const logs = t.mod('logs');
 const rule = (label) => logs.cleanupPreview().rules.find(r => r.label === label);
 t.ok('log-named folders on by default with logs and text', rule('EventManagerLog').on && rule('EventManagerLog').pattern === '*.log;*.txt' && rule('ExpansionMod/Logs').on);
@@ -21,7 +21,7 @@ t.ok('own age per row', rule('Script logs (script_*.log)').days === 3 && rule('S
 const r = logs.cleanup();
 t.ok('cleanup count', r.removed === 10, `${r.removed}: ${r.perRule.join(', ')}`);
 const left = []; const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); e.isDirectory() ? walk(f) : left.push(path.relative(prof, f).replace(/\\/g, '/')); } }; walk(prof);
-const kept = ['whitelist.txt', 'priority.txt', 'DayZAdminTools/gear.log', 'DayZAdminTools/dupes.log', 'ExpansionMod/Settings/Ai.json', 'VPPAdminTools/Permissions/x.json', 'SomeMod/data.txt', 'DayZServer_x64_c.RPT', 'script_c.log'];
+const kept = ['whitelist.txt', 'priority.txt', 'DayZAdminTools/gear.log', 'ExpansionMod/Settings/Ai.json', 'VPPAdminTools/Permissions/x.json', 'SomeMod/data.txt', 'DayZServer_x64_c.RPT', 'script_c.log'];
 t.ok('settings, saves, data and the newest of each kind kept', kept.every(k => left.includes(k)), left.join(' '));
 t.ok('one file of each cleaned folder kept', ['EventManagerLog', 'ExpansionMod/Logs', 'VPPAdminTools/Logs', 'SomeMod'].every(d => left.filter(f => f.startsWith(d + '/') && /\.(log|txt)$/.test(f) && !/data\.txt/.test(f)).length === 1));
 t.done();

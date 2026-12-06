@@ -12,7 +12,7 @@ const server = require('./server');
 let emitRef = () => {};
 let timer = null;
 // A reader that keeps failing (a locked .ADM, a log line it cannot parse) is said once per kind every 10 minutes:
-// the player database, kill feed, combat flags, death log, gear snapshots and dupe check all depend on it.
+// the player database, kill feed, combat flags, death log, gear snapshots all depend on it.
 const lastProblem = {};
 function problem(what, e) { const now = Date.now(); const k = what + '|' + (e && e.message); if (lastProblem[k] && now - lastProblem[k] < 600000) return; lastProblem[k] = now; emitRef('console', { source: 'players', line: `${what} failed: ${e && e.message || e}` }); }
 let db = null; // { players: {key: rec}, files: {name: {offset, date, lastTime}}, peaks: {YYYY-MM-DD: n}, online: {key: startTs} }
@@ -96,7 +96,6 @@ function applyEvent(ev, d) {
 // Read new bytes from the newest ADM files and apply them.
 function ingest() {
   try { require('./deathlog').ingestGear(); } catch (e) { if (e.code !== 'ENOENT') problem('Reading the gear snapshots (refunds need them)', e); }
-  try { require('./anticheat').ingest(); } catch (e) { if (e.code !== 'ENOENT') problem('Reading the dupe detector\'s log', e); }
   try { require('./drpadmin').ingest(); } catch (e) { if (e.code !== 'ENOENT') problem('Reading the DRP_Admin event log', e); }
   try { require('./gametickets').ingest(); } catch (e) { if (e.code !== 'ENOENT') problem('Reading in-game tickets', e); }
   require('./gamereq').ingest().catch(e => problem('In-game moderation requests', e));

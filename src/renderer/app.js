@@ -1572,14 +1572,14 @@ function accountSection(r) {
       ${shared.length ? `<div><span class="muted">Shares an IP with</span><br>${shared.map(([g, x]) => `<b>${esc(x.name)}</b>${x.steamId ? ' <span class="mono muted">' + esc(x.steamId) + '</span>' : ''} <span class="muted">(${x.ips.map(esc).join(', ')})</span>`).join('<br>')}<div class="muted">Same household or carrier NAT can also cause this. Treat it as a lead, not proof.</div></div>` : ''}
     </div>`;
 }
-// The player's history from every module (profile.js): deaths, kills, tickets, refunds, admin actions, dupe alerts.
+// The player's history from every module (profile.js): deaths, kills, tickets, refunds, admin actions.
 let pdHistTab = 'deaths';
 async function pdHistory(r) {
   const box = $('pdbDetail').querySelector('#pdHistory'); if (!box) return;
   let h; try { h = await ipc.invoke('players:history', r.key); } catch (e) { box.innerHTML = `<div class="muted">History unavailable: ${esc(e.message)}</div>`; return; }
   if (pdbSelected !== r.key) return;
   const c = h.counts;
-  const tabs = [['deaths', `Deaths ${c.deaths}`], ['kills', `Kills ${c.kills}`], ['tickets', `Tickets ${c.tickets}${c.openTickets ? ` (${c.openTickets} open)` : ''}`], ['refunds', `Refunds ${c.refunds}`], ['actions', `Admin actions ${c.actions}`], ['dupes', `Dupe alerts ${c.dupes}`]];
+  const tabs = [['deaths', `Deaths ${c.deaths}`], ['kills', `Kills ${c.kills}`], ['tickets', `Tickets ${c.tickets}${c.openTickets ? ` (${c.openTickets} open)` : ''}`], ['refunds', `Refunds ${c.refunds}`], ['actions', `Admin actions ${c.actions}`]];
   const death = d => `<td>${fmtDate(d.ts)}</td><td>#${d.id}</td><td>${esc(d.causeText || d.cause || '')}${d.killer ? ` · ${esc(d.killer.name)}` : ''}${d.weapon ? ` · ${esc(d.weapon)}` : ''}${d.distance ? ` · ${Math.round(d.distance)} m` : ''}</td>`;
   const body = {
     deaths: () => h.deaths.map(d => `<tr>${death(d)}<td>${d.refunds ? '<span class="badge ok">refunded</span>' : ''}</td></tr>`),
@@ -1587,7 +1587,6 @@ async function pdHistory(r) {
     tickets: () => h.tickets.map(t => `<tr><td>${fmtDate(t.createdAt)}</td><td>#${esc(t.id)}</td><td>${esc(t.subject)} <span class="muted">(${esc(t.source)})</span></td><td><span class="badge ${t.status === 'open' ? 'warn' : ''}">${esc(t.status)}</span></td></tr>`),
     refunds: () => h.refunds.map(f => `<tr><td>${fmtDate(f.ts)}</td><td>#${f.deathId}</td><td>gear refunded${f.refunds > 1 ? ` ×${f.refunds}` : ''}</td><td></td></tr>`),
     actions: () => h.actions.map(a => `<tr><td>${fmtDate(a.ts)}</td><td>${esc(a.who)}</td><td><b>${esc(a.action)}</b> ${esc(a.details)}</td><td class="muted">${esc(a.source)}</td></tr>`),
-    dupes: () => h.dupes.map(d => `<tr><td>${fmtDate(d.ts)}</td><td>#${d.id}</td><td>${esc(d.cls)} · ${d.who.map(esc).join(' and ')}</td><td class="muted">${esc(d.source)}</td></tr>`),
   };
   const draw = () => {
     const rows = body[pdHistTab]();
@@ -2618,7 +2617,6 @@ async function refreshCombat() {
   const lb = (title, rows) => `<div class="card"><div class="card-title">${title}</div><table class="table"><tbody>${rows.length ? rows.map((r, i) => `<tr><td class="muted">${i + 1}</td><td>${esc(r.name)}</td><td class="right">${esc(String(r.value))}</td></tr>`).join('') : '<tr><td class="muted">No data yet.</td></tr>'}</tbody></table></div>`;
   await refreshWatchlist();
   await refreshSuspicious();
-  await refreshAnticheat();
   $('combatBoards').innerHTML = lb('Headshot rate (20+ hits)', c.headshotRate) + lb('Fewest hits per kill (3+ kills)', c.hitsPerKill) + lb('Most damage dealt', c.damageDealt) + lb('Most damage taken', c.damageTaken) + lb('Headshots', c.headshots) + lb('Longest kills', c.longestKills) + lb('Rivalries (killer → victim)', c.rivalries) + lb('Favourite weapons', c.favouriteWeapons) + lb('Base builders (actions)', c.builders);
 }
 function pingBadge(ms) { return `<span class="badge ${ms >= 300 ? 'bad' : ms >= 150 ? 'warn' : 'ok'}">${ms} ms</span>`; }
@@ -2733,13 +2731,6 @@ async function flagsDialog(p) {
 }
 $('susRange').onchange = refreshSuspicious;
 $('btnStatsReset').onclick = (e) => run(async () => { if (!await showModal('Reset statistics', '<p>Delete the daily statistics? Deaths, kills, joins and health history on this page start again from now. The player database, death log and combat statistics are not affected.</p>', [{ label: 'Reset', value: true, primary: true }, { label: 'Cancel', value: false }])) return; await ipc.invoke('stats:reset'); toast('Statistics reset'); refreshStats(); }, e.target);
-async function refreshAnticheat() {
-  let st; try { st = await ipc.invoke('anticheat:status'); } catch { return; }
-  const b = $('acState'); b.className = 'badge ok'; b.textContent = st.dupes ? `${st.dupes} detection${st.dupes === 1 ? '' : 's'} · engine check via bridge` : 'engine check via bridge';
-  const rows = await ipc.invoke('anticheat:list', { limit: 200 });
-  $('acTable').querySelector('tbody').innerHTML = rows.length ? rows.map(r => `<tr><td class="mono">${esc(fmtDate(r.ts))}</td><td>engine ID</td><td>${esc(r.cls)}</td><td class="mono">${esc(r.uid)}</td><td>${esc(r.who[0] || '')}</td><td>${esc(r.who[1] || '')}</td></tr>`).join('') : '<tr><td colspan="6" class="muted">No duplicates detected.</td></tr>';
-}
-ipc.on('anticheat:changed', () => { if (document.querySelector('#page-stats.active')) refreshAnticheat(); });
 $('btnCombatRebuild').onclick = (e) => run(async () => { const r = await ipc.invoke('combat:rebuild'); toast(`Read ${r.files} log file(s), ${r.events.toLocaleString()} events`); refreshCombat(); }, e.target);
 $('btnStatsRefresh').onclick = () => run(() => Promise.all([refreshStats(), refreshCombat()]));
 $('btnStatsSummary').onclick = (e) => run(async () => { await ipc.invoke('stats:postSummary'); toast('Summary posted to Discord'); }, e.target);

@@ -1,7 +1,7 @@
 'use strict';
 // Unified player profile (plan Phase F): everything the app knows about one player in one place, for the Player
 // database page. players.get already has sessions, combat, account and watchlist; this adds the history the other
-// modules keep: deaths and kills (death log), tickets, refunds, admin actions on the player (audit) and dupe alerts.
+// modules keep: deaths and kills (death log), tickets, refunds, admin actions on the player (audit).
 // A player is matched by DayZ id (GUID), Steam64, Discord id and names, since each source knows a different one.
 
 const MAX = 50;
@@ -46,24 +46,18 @@ function actions(w) {
     .map(e => ({ ts: e.ts, who: e.who, action: String(e.action).replace(/^admin:/, ''), source: e.source, details: e.details }));
 }
 
-function dupes(w) {
-  let list = []; try { list = require('./anticheat').list({ limit: 5000 }); } catch { return []; }
-  return list.filter(r => r.holders.some(h => h.kind === 'player' && ((w.id && h.id === w.id) || nameIs(w, h.name))))
-    .map(r => ({ id: r.id, ts: r.ts, cls: r.cls, source: r.source, who: r.who }));
-}
-
 function history(key) {
   const r = require('./players').get(key);
   if (!r) throw new Error('Unknown player');
   const w = who(r);
   const d = deaths(w);
   const refunds = d.deaths.filter(x => x.refunds > 0).map(x => ({ deathId: x.id, ts: x.ts, refunds: x.refunds }));
-  const tk = tickets(w); const ac = actions(w); const du = dupes(w);
+  const tk = tickets(w); const ac = actions(w);
   return {
     key: r.key,
-    counts: { deaths: d.deaths.length, kills: d.kills.length, tickets: tk.length, openTickets: tk.filter(t => t.status === 'open').length, refunds: refunds.length, actions: ac.length, dupes: du.length },
+    counts: { deaths: d.deaths.length, kills: d.kills.length, tickets: tk.length, openTickets: tk.filter(t => t.status === 'open').length, refunds: refunds.length, actions: ac.length },
     deaths: d.deaths.slice(0, MAX), kills: d.kills.slice(0, MAX), tickets: tk.slice(0, MAX), refunds: refunds.slice(0, MAX),
-    actions: ac.slice(0, MAX), dupes: du.slice(0, MAX), names: r.names || [],
+    actions: ac.slice(0, MAX), names: r.names || [],
   };
 }
 
