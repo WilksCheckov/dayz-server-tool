@@ -19,7 +19,7 @@ t.ok('bridge renamed for the mod, in the world module', /^class DRPA_Bridge\b/m.
 t.ok('mod version in the bridge, no world size placeholder', /static const int VERSION = \d+;/.test(bridge) && !/__DZAT_WORLD__|WORLD/.test(bridge));
 t.ok('no world sweep, no periodic gear walk: event hooks instead', !/GetObjectsAtPosition\(centre/.test(bridge) && /static void OnDeath\(PlayerBase/.test(bridge) && /static void OnDisconnect\(PlayerBase/.test(bridge) && /static bool Watching\(\)/.test(bridge));
 const events = src.find(f => /drpa_events\.c$/.test(f.name)).text, mission = src.find(f => /drpa_mission\.c$/.test(f.name)).text;
-t.ok('vehicles, flags and deaths reach the bridge from the hooks', /modded class Transport[\s\S]*DRPA_Bridge\.Track\(this\)/.test(events) && /modded class TerritoryFlag[\s\S]*DRPA_Bridge\.Track\(this\)/.test(events) && /DRPA_Bridge\.OnDeath\(this\)/.test(events));
+t.ok('vehicles, flags and deaths reach the bridge from the hooks', /modded class CarScript[\s\S]*DRPA_Bridge\.Track\(this\)[\s\S]*modded class BoatScript[\s\S]*DRPA_Bridge\.Track\(this\)/.test(events) && /modded class TerritoryFlag[\s\S]*DRPA_Bridge\.Track\(this\)/.test(events) && /DRPA_Bridge\.OnDeath\(this\)/.test(events));
 t.ok('mission hook ticks the bridge and hands it connects', /DRPA_Bridge\.Tick\(timeslice\)/.test(mission) && /DRPA_Bridge\.OnConnect\(player\)/.test(mission) && /DRPA_Bridge\.OnDisconnect\(player\)/.test(mission));
 t.ok('config loads world and mission scripts', /DRP_Admin_Server\/scripts\/4_World/.test(src[0].text) && /DRP_Admin_Server\/scripts\/5_Mission/.test(src[0].text));
 

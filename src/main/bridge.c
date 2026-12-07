@@ -20,7 +20,7 @@ class DZAT_Bridge
 	// the body of each player who died this session (by identity id), so a refund can remove it with its gear
 	static ref map<string, PlayerBase> s_Corpses = new map<string, PlayerBase>();
 	static const string DIR = "$profile:DayZAdminTools";
-	// vehicles and flags for the map: every Transport and TerritoryFlag registers itself when the engine creates it
+	// vehicles and flags for the map: every CarScript, BoatScript and TerritoryFlag registers itself when the engine creates it
 	// (EEInit hooks in drpa_events.c: storage load at start, CE spawns, admin spawns) and whatever a player drives is
 	// added as a fallback; a deleted entity turns null and is dropped. Ids: the engine's persistent id, else t<n>.
 	// Nothing sweeps the world any more: the old GetObjectsAtPosition sweep kept the engine instantiating map objects.

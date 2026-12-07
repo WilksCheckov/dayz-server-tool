@@ -78,7 +78,7 @@ seconds for the life of the server, only to find vehicles and base flags. The la
 
 - The bridge lives only in the DRP_Admin server PBO (`@DayZAdminTools`, `-serverMod`); the init.c form is gone and an
   old copy is stripped at the next start. The death log turns the mod on by itself unless the bridge switch is off.
-- No world sweep: every `Transport` and `TerritoryFlag` registers with the bridge in `EEInit` (storage load, CE,
+- No world sweep: every `CarScript`, `BoatScript` and `TerritoryFlag` registers with the bridge in `EEInit` (storage load, CE,
   admin spawns). Items 1 and 8 of the list above are closed.
 - No periodic gear walks: the snapshot is written in `PlayerBase.EEKilled` (the corpse snapshot a refund uses) and
   when a living player disconnects. Items 4 and 5 are closed.

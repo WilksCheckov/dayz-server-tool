@@ -199,7 +199,18 @@ modded class ActionGetOutTransport
 
 // every vehicle (cars, trucks, boats) and every base flag registers with the bridge when the engine creates it:
 // at storage load, from the central economy, or spawned by an admin. No world sweep is needed to find them.
-modded class Transport
+// Transport itself is a 3_Game class and a modded class must live in the module that declares the original, so the
+// two 4_World vehicle bases are hooked: CarScript (cars and trucks) and BoatScript (boats).
+modded class CarScript
+{
+	override void EEInit()
+	{
+		super.EEInit();
+		if (GetGame().IsServer()) DRPA_Bridge.Track(this);
+	}
+}
+
+modded class BoatScript
 {
 	override void EEInit()
 	{
